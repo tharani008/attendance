@@ -99,12 +99,12 @@ const Login = () => {
                 {/* Illustration Area */}
                 <div className="relative w-48 h-48 mb-8 mt-4 flex items-center justify-center">
                     <div className="absolute inset-0 bg-sky-50 rounded-full scale-90"></div>
-                    <div className="absolute inset-0 border border-dashed border-sky-200 rounded-full animate-spin-slow" style={{ animationDuration: '20s' }}></div>
+                    <div className="absolute inset-0 border border-dashed border-sky-200 rounded-full" style={{ animationDuration: '20s' }}></div>
 
                     {/* Logo Composition */}
                     <div className="relative z-10">
                         <div className="bg-white p-6 rounded-[2rem] shadow-xl border border-sky-50 transform hover:scale-105 transition-transform duration-500">
-                            <img src="/logo.png" alt="VS Logo" className="w-24 h-24 object-contain animate-float" />
+                            <img src="/logo.png" alt="VS Logo" className="w-24 h-24 object-contain" />
                         </div>
                     </div>
                 </div>

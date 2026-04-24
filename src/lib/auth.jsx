@@ -112,7 +112,7 @@ export const AuthProvider = ({ children }) => {
             {!initialized && loading ? (
                 <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
                     <div className="w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full animate-spin mb-4"></div>
-                    <p className="text-slate-500 text-sm font-medium animate-pulse">Initializing...</p>
+                    <p className="text-slate-500 text-sm font-medium">Initializing...</p>
                 </div>
             ) : (
 
