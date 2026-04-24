@@ -1,0 +1,50 @@
+﻿Checking logs for employee 8 (NO ORDER)...
+Log ID: 02gfqQIHXthbUV9jmM4p
+Log Data: {
+  "device_user_id": 8,
+  "punch_type": "lunch_in",
+  "verify_mode": 1,
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+  "device_sn": "NFZ8253801012",
+  "source": "manual",
+  "timestamp": "2026-03-18T07:30:00.000Z"
+}
+Log ID: 0Ih3DWfEbEy5esRV9CRs
+Log Data: {
+  "device_user_id": 8,
+  "timestamp": "2026-03-13T12:33:26.665Z",
+  "punch_type": "check_out",
+  "verify_mode": 1,
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+  "device_sn": "NFZ8253801012"
+}
+Log ID: 0ba855dd-3310-4ff9-8c46-363bbc0dc1d0
+Log Data: {
+  "device_user_id": 8,
+  "timestamp": "2026-02-06T07:30:00+00:00",
+  "punch_type": "lunch_out",
+  "created_at": "2026-02-19T06:49:30.480695+00:00",
+  "device_sn": null,
+  "branch_id": null,
+  "verify_mode": null
+}
+Log ID: 0d214071-34ff-4b5f-8b3b-4c7ebdf2158b
+Log Data: {
+  "device_user_id": 8,
+  "timestamp": "2026-02-26T04:39:41.173+00:00",
+  "punch_type": "check_in",
+  "created_at": "2026-02-26T04:39:41.189613+00:00",
+  "device_sn": "NFZ8253801012",
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+  "verify_mode": 1
+}
+Log ID: 0d3e0378-4434-44bf-9e3b-5d3fb23402c0
+Log Data: {
+  "device_user_id": 8,
+  "timestamp": "2026-02-04T07:30:00+00:00",
+  "punch_type": "lunch_out",
+  "created_at": "2026-02-19T06:33:24.985635+00:00",
+  "device_sn": null,
+  "branch_id": null,
+  "verify_mode": null
+}

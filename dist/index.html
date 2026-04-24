@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="/logo.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Attendance App</title>
+  <style>
+    #global-error {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      padding: 20px;
+      background: #fee2e2;
+      color: #991b1b;
+      z-index: 9999;
+      font-family: monospace;
+      display: none;
+    }
+  </style>
+  <script>
+    window.onerror = function (msg, url, line, col, error) {
+      var div = document.getElementById('global-error');
+      if (!div) {
+        div = document.createElement('div');
+        div.id = 'global-error';
+        document.body.appendChild(div);
+      }
+      div.style.display = 'block';
+      div.innerHTML += '<div><strong>Error:</strong> ' + msg + '<br/><small>' + url + ':' + line + ':' + col + '</small></div>';
+    };
+    window.addEventListener('unhandledrejection', function (event) {
+      var div = document.getElementById('global-error');
+      if (!div) {
+        div = document.createElement('div');
+        div.id = 'global-error';
+        document.body.appendChild(div);
+      }
+      div.style.display = 'block';
+      div.innerHTML += '<div><strong>Promise Rejection:</strong> ' + event.reason + '</div>';
+    });
+  </script>
+  <script type="module" crossorigin src="/assets/index-CIHx3a7b.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-De7iSGPi.css">
+</head>
+
+<body>
+  <div id="root"></div>
+</body>
+
+</html>

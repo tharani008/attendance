@@ -1,0 +1,6 @@
+Inspecting all employees for email match...
+Name: [Brindha], Email: [brindhaa.lasak@gmail.com], Email Length: 24
+Raw email chars: 98,114,105,110,100,104,97,97,46,108,97,115,97,107,64,103,109,97,105,108,46,99,111,109
+Trimmed matching 'brindhaa.lasak@gmail.com'? true
+JSON stringified: {"shift_start":"10:00:00","allowed_leaves":"1","salary":"15000","salary_type":"Monthly","device_user_id":9,"role":"employee","rfid":"0008198394","joined_date":"2026-03-11T05:30:49.860Z","email":"brindhaa.lasak@gmail.com","name":"Brindha","department":"IT","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","shift_end":"18:00:00","status":"active"}
+---

@@ -1,0 +1,12 @@
+Name | Role | Email
+--------------------
+hema | admin | nhemachandra20@gmail.com
+Karthikeyan | manager | karthi.lasak@gmail.com
+Monika | employee | monikaa.lasak@gmail.com
+ShamiliSamporna | employee | shamli.lasak@gmail.com
+Elavarasan | admin | elavarasan.lasak@gmail.com
+ManikandanRavichandran | employee | manikandan.lasak@gmail.com
+Lakshmanan | employee | lakshmanan.lasak@gmail.com
+SharangauthamS | admin | managingdirector.lasak@gmail.com
+Sasikeerthika | employee | sasikeerthika.lasak@gmail.com
+Brindha | employee | brindhaa.lasak@gmail.com

@@ -1,0 +1,5 @@
+﻿[dotenv@17.2.4] injecting env (19) from .env -- tip: ΓÜÖ∩╕Å  enable debug logging with { debug: true }
+Searching for admin users...
+Found 2 admin users:
+Name: Karthikeyan | Email: karthi.lasak@gmail.com | Role: branch_admin
+Name: SharangauthamS | Email: md@lasak.in | Role: admin

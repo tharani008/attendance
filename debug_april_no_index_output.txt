@@ -1,0 +1,40 @@
+﻿Checking logs for employee 8 (NO FILTER)...
+Found April Log: {
+  "device_user_id": 8,
+  "timestamp": "2026-04-02T08:30:00.000Z",
+  "punch_type": "check_in",
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+  "source": "manual"
+}
+Found April Log: {
+  "device_user_id": 8,
+  "punch_type": "check_in",
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+  "source": "manual",
+  "timestamp": "2026-04-02T07:30:00.000Z"
+}
+Found April Log: {
+  "device_user_id": 8,
+  "punch_type": "lunch_out",
+  "verify_mode": 1,
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+  "device_sn": "NFZ8253801012",
+  "source": "manual",
+  "timestamp": "2026-04-02T04:30:00.000Z"
+}
+Found April Log: {
+  "device_user_id": 8,
+  "timestamp": "2026-04-01T08:28:52.000Z",
+  "punch_type": "lunch_out",
+  "verify_mode": 0,
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+  "device_sn": "NFZ8253801012"
+}
+Found April Log: {
+  "device_user_id": 8,
+  "timestamp": "2026-04-01T04:30:00.000Z",
+  "punch_type": "check_in",
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+  "source": "manual"
+}
+Found 5 logs for April 2026 out of 172 total.

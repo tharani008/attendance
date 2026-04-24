@@ -1,0 +1,13 @@
+﻿[dotenv@17.2.4] injecting env (19) from .env -- tip: ≡ƒöÉ prevent building .env in docker: https://dotenvx.com/prebuild
+Fetching the 10 most recent logs...
+Found 10 most recent logs:
+[2026-03-17T12:27:57.096Z] User: 2 | Type: check_out | Device: NFZ8253801012
+[2026-03-17T12:17:55.510Z] User: 8 | Type: check_out | Device: NFZ8253801012
+[2026-03-17T12:17:38.670Z] User: 9 | Type: check_out | Device: NFZ8253801012
+[2026-03-17T11:36:17.338Z] User: 17 | Type: check_out | Device: NFZ8253801012
+[2026-03-17T11:36:14.467Z] User: 11 | Type: check_out | Device: NFZ8253801012
+[2026-03-17T08:56:29.072Z] User: 5 | Type: lunch_out | Device: NFZ8253801012
+[2026-03-17T08:56:25.642Z] User: 21 | Type: lunch_in | Device: NFZ8253801012
+[2026-03-17T08:30:00.000Z] User: 1 | Type: lunch_in | Device: undefined
+[2026-03-17T08:30:00.000Z] User: 8 | Type: lunch_in | Device: NFZ8253801012
+[2026-03-17T08:30:00.000Z] User: 9 | Type: lunch_in | Device: NFZ8253801012

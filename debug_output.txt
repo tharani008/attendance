@@ -1,0 +1,22 @@
+﻿Searching for Sasikeerthika...
+ID: CZxBbm9LzaNDqPM7PX1BaDogJm72
+Data: {
+  "device_user_id": 8,
+  "role": "employee",
+  "joined_date": "2026-03-11T05:30:49.757Z",
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+  "name": "Sasikeerthika",
+  "rfid": "0008252896",
+  "department": "IT",
+  "email": "sasikeerthika.lasak@gmail.com",
+  "status": "active",
+  "shift_start": "10:00:00",
+  "shift_end": "17:15",
+  "salary_type": "Monthly",
+  "allowed_leaves": "1",
+  "salary": "15000"
+}
+
+Checking logs for device_user_id 8...
+Found 172 logs for ID 8 (as Number)
+Found 0 logs for ID 8 (as String)

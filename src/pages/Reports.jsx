@@ -1,0 +1,144 @@
+
+import React, { useState } from 'react';
+import { collection, query, where, getDocs, orderBy } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
+import { Download, FileText } from 'lucide-react';
+import { useAuth } from '../lib/auth';
+
+const Reports = () => {
+    const { role, branchId } = useAuth();
+    const [loading, setLoading] = useState(false);
+    const [reportType, setReportType] = useState('attendance');
+    const [dateRange, setDateRange] = useState({
+        start: format(startOfMonth(new Date()), 'yyyy-MM-dd'),
+        end: format(endOfMonth(new Date()), 'yyyy-MM-dd')
+    });
+
+    const generateReport = async () => {
+        setLoading(true);
+        try {
+            let data = [];
+            let fileName = '';
+
+            if (reportType === 'attendance') {
+                const startISO = new Date(dateRange.start).toISOString();
+                const endISO = new Date(dateRange.end + 'T23:59:59').toISOString();
+                let constraints = [where('timestamp', '>=', startISO), where('timestamp', '<=', endISO), orderBy('timestamp')];
+                if (role === 'branch_admin' && branchId) constraints.push(where('branch_id', '==', branchId));
+
+                const logsSnap = await getDocs(query(collection(db, 'attendance_logs'), ...constraints));
+                const logs = logsSnap.docs.map(d => d.data());
+
+                // Fetch employees for name lookup
+                let empConstraints = [];
+                if (role === 'branch_admin' && branchId) empConstraints.push(where('branch_id', '==', branchId));
+                const empSnap = await getDocs(empConstraints.length > 0 ? query(collection(db, 'employees'), ...empConstraints) : collection(db, 'employees'));
+                const empMap = {};
+                empSnap.docs.forEach(d => { const e = d.data(); empMap[e.device_user_id] = e.name; });
+
+                data = logs.map(l => ({
+                    Employee: empMap[l.device_user_id] || 'Unknown',
+                    Date: format(new Date(l.timestamp), 'yyyy-MM-dd'),
+                    Time: format(new Date(l.timestamp), 'HH:mm:ss'),
+                    Type: l.punch_type.replace('_', ' ').toUpperCase()
+                }));
+                fileName = `attendance_report_${dateRange.start}_to_${dateRange.end}.csv`;
+            } else {
+                let constraints = [where('from_date', '>=', dateRange.start), where('from_date', '<=', dateRange.end)];
+                const leavesSnap = await getDocs(query(collection(db, 'leave_requests'), ...constraints));
+                let leavesData = leavesSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+                // Enrich with employee info
+                const empSnap = await getDocs(collection(db, 'employees'));
+                const empCache = {};
+                empSnap.docs.forEach(d => { empCache[d.id] = d.data(); });
+
+                if (role === 'branch_admin' && branchId) {
+                    leavesData = leavesData.filter(l => empCache[l.employee_id]?.branch_id === branchId);
+                }
+
+                data = leavesData.map(l => ({
+                    Employee: empCache[l.employee_id]?.name || 'Unknown',
+                    Type: l.leave_type, From: l.from_date, To: l.to_date,
+                    Reason: l.reason, Status: l.status
+                }));
+                fileName = `leave_report_${dateRange.start}_to_${dateRange.end}.csv`;
+            }
+
+            downloadCSV(data, fileName);
+        } catch (error) {
+            console.error('Error generating report:', error);
+            alert('Error generating report');
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const downloadCSV = (data, fileName) => {
+        if (!data.length) { alert('No data to export'); return; }
+        const headers = Object.keys(data[0]);
+        const csvContent = [headers.join(','), ...data.map(row => headers.map(f => JSON.stringify(row[f])).join(','))].join('\n');
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+        link.setAttribute('href', url); link.setAttribute('download', fileName);
+        link.style.visibility = 'hidden'; document.body.appendChild(link);
+        link.click(); document.body.removeChild(link);
+    };
+
+    return (
+        <div className="space-y-8">
+            <div className="flex justify-between items-end">
+                <div>
+                    <h1 className="text-3xl font-bold text-slate-900 tracking-tight">Generate Reports</h1>
+                    <p className="text-slate-500 mt-2">Export attendance and leave data for analysis.</p>
+                </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div className="lg:col-span-2 space-y-6">
+                    <div className="bg-white p-8 rounded-2xl shadow-sm border border-slate-100">
+                        <h3 className="text-lg font-bold text-slate-800 mb-6">Report Configuration</h3>
+                        <div className="space-y-8">
+                            <div>
+                                <label className="block text-sm font-semibold text-slate-700 mb-4 uppercase tracking-wider">Select Report Type</label>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    {['attendance', 'leaves'].map(type => (
+                                        <button key={type} onClick={() => setReportType(type)} className={`group relative p-6 rounded-xl border-2 text-left transition-all duration-200 overflow-hidden ${reportType === type ? 'border-sky-500 bg-sky-50/50' : 'border-slate-100 bg-white hover:border-sky-200 hover:bg-sky-50'}`}>
+                                            <div className={`p-2 rounded-lg w-fit mb-4 transition-colors ${reportType === type ? 'bg-sky-500 text-white shadow-md' : 'bg-slate-100 text-slate-500 group-hover:bg-sky-100 group-hover:text-sky-600'}`}><FileText size={24} /></div>
+                                            <h4 className={`font-bold text-lg mb-1 ${reportType === type ? 'text-sky-900' : 'text-slate-700'}`}>{type === 'attendance' ? 'Attendance Report' : 'Leave Report'}</h4>
+                                            <p className="text-sm text-slate-500">{type === 'attendance' ? 'Daily punch-in/out logs and totals.' : 'Approved, pending, and rejected leaves.'}</p>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-semibold text-slate-700 mb-4 uppercase tracking-wider">Date Range</label>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                                    <div className="relative group"><label className="absolute -top-2.5 left-3 bg-white px-1 text-xs font-semibold text-sky-600">From</label><input type="date" value={dateRange.start} onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })} className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-sky-500 transition-colors bg-transparent font-medium text-slate-700" /></div>
+                                    <div className="relative group"><label className="absolute -top-2.5 left-3 bg-white px-1 text-xs font-semibold text-sky-600">To</label><input type="date" value={dateRange.end} onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })} className="w-full px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-sky-500 transition-colors bg-transparent font-medium text-slate-700" /></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div className="space-y-6">
+                    <div className="bg-gradient-to-br from-slate-900 to-slate-800 text-white p-8 rounded-2xl shadow-lg relative overflow-hidden">
+                        <div className="absolute top-0 right-0 -mr-16 -mt-16 w-64 h-64 bg-sky-500 rounded-full opacity-20 blur-3xl"></div>
+                        <h3 className="text-lg font-bold mb-4 relative z-10">Ready to Export?</h3>
+                        <p className="text-slate-300 mb-8 relative z-10 text-sm leading-relaxed">
+                            You are about to generate a <strong>{reportType}</strong> report from <br />
+                            <span className="font-mono text-sky-300">{dateRange.start}</span> to <span className="font-mono text-sky-300">{dateRange.end}</span>.
+                        </p>
+                        <button onClick={generateReport} disabled={loading} className="w-full bg-sky-500 hover:bg-sky-400 text-white font-bold py-4 rounded-xl transition-all shadow-lg flex items-center justify-center space-x-3 disabled:opacity-50 group relative z-10">
+                            {loading ? <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div> : <><Download size={20} className="group-hover:-translate-y-1 transition-transform" /><span>Download CSV</span></>}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+export default Reports;

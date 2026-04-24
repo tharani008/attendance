@@ -1,0 +1,4 @@
+﻿[dotenv@17.2.4] injecting env (19) from .env -- tip: ΓÜÖ∩╕Å  load multiple .env files with { path: ['.env.local', '.env'] }
+Checking device status...
+Found 1 devices:
+SN: NFZ8253801012 | Status: online | Last Seen: 2026-03-17T17:33:14.172Z | IP: 49.47.216.232

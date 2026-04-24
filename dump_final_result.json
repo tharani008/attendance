@@ -1,0 +1,21 @@
+{
+  "branches": [
+    {
+      "id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+      "name": "Peelamadu ",
+      "created_at": "2026-02-21T06:33:19.162362+00:00",
+      "location": "11A, STV Nagar, Peelamedu, Nava India Signal, Coimbatore - 641004"
+    }
+  ],
+  "devices": [
+    {
+      "id": "NFZ8253801012",
+      "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+      "last_seen": "2026-03-10T07:09:47.619Z",
+      "name": "Peelamedu Terminal",
+      "ip_address": "49.47.216.183",
+      "status": "online",
+      "sn": "NFZ8253801012"
+    }
+  ]
+}

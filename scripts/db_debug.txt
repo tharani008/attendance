@@ -1,0 +1,9 @@
+[dotenv@17.2.4] injecting env (19) from .env -- tip: 👥 sync secrets across teammates & machines: https://dotenvx.com/ops
+Searching for Brindhaa specifically...
+MATCH FOUND:
+- ID: peel_emp_9
+- Email (Raw): [brindhaa.lasak@gmail.com]
+- Length: 24
+- Hex codes: 6272696e646861612e6c6173616b40676d61696c2e636f6d
+- Comparison with "brindhaa.lasak@gmail.com": true
+- Comparison with trimmed lowercase: true

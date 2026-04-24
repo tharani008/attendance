@@ -1,0 +1,16 @@
+--- Device Status Summary ---
+FINAL_DOMAIN_PROBE | 2026-03-12T09:31:38.707Z | online
+LAST_CHECK | 2026-03-12T10:15:42.002Z | online
+TARGET DEVICE (NFZ8253801012) DEBUG:
+{
+  "ip_address": "49.47.216.183",
+  "last_seen": "2026-03-13T15:01:41.483Z",
+  "status": "online",
+  "name": "Peelamedu Terminal",
+  "sn": "NFZ8253801012",
+  "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993"
+}
+PROBE_CLOUD | 2026-03-13T08:42:40.903Z | probe
+PROBE_TEST | 2026-03-12T06:38:57.700Z | online
+TEST_DEVICE | 2026-03-12T05:07:22.353Z | online
+TEST_PROBE_3 | 2026-03-12T07:45:24.846Z | online

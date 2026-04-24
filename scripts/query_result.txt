@@ -1,0 +1,19 @@
+[dotenv@17.2.4] injecting env (19) from .env -- tip: ⚙️  write to custom object with { processEnv: myObject }
+Testing query for email: "brindhaa.lasak@gmail.com"
+Query returned Success!
+- ID: peel_emp_9, Data: {
+  allowed_leaves: '1',
+  rfid: '0008198394',
+  role: 'employee',
+  status: 'active',
+  device_user_id: 9,
+  salary: '15000',
+  salary_type: 'Monthly',
+  name: 'Brindha',
+  email: 'brindhaa.lasak@gmail.com',
+  department: 'IT',
+  branch_id: '1223e1e3-eb6b-46dd-a297-e5fe96e75993',
+  shift_start: '10:00:00',
+  shift_end: '18:00:00',
+  joined_date: '2026-03-11T05:30:49.860Z'
+}

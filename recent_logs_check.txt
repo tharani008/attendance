@@ -1,0 +1,6 @@
+Recent Logs:
+- 2026-03-25T04:39:30.000Z | User ID: 2 | Type: check_in
+- 2026-03-25T04:34:09.000Z | User ID: 21 | Type: check_in
+- 2026-03-25T04:32:34.000Z | User ID: 9 | Type: check_in
+- 2026-03-25T04:32:28.000Z | User ID: 8 | Type: check_in
+- 2026-03-25T03:46:17.000Z | User ID: 20 | Type: check_in

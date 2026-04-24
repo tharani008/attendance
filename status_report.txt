@@ -1,0 +1,3 @@
+Error fetching devices: TypeError: fetch failed
+
+Error fetching logs: TypeError: fetch failed

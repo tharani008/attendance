@@ -1,0 +1,47 @@
+{
+  "branches": [
+    {
+      "id": "1adc4486-7ec8-46b6-9b02-fc07c0448f89",
+      "name": "Gandhipuram",
+      "location": "No.655 F Shri Paaththaa avenue 1st floor above Cheran tarpaulin Near Gp signal Gandhipuram -12",
+      "created_at": "2026-02-21T09:38:43.416635+00:00"
+    },
+    {
+      "id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+      "name": "Peelamadu ",
+      "location": "11A, STV Nagar, Peelamedu, Nava India Signal, Coimbatore - 641004",
+      "created_at": "2026-02-21T06:33:19.162362+00:00"
+    }
+  ],
+  "devices": [
+    {
+      "id": "d8178f31-034d-4df7-81e5-da61380c0c36",
+      "sn": "NFZ8253801012",
+      "name": "Peelamadu Terminal",
+      "model": null,
+      "ip_address": null,
+      "last_seen": "2026-02-23T11:26:34.114+00:00",
+      "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993",
+      "status": "online",
+      "created_at": "2026-02-23T09:38:20.540241+00:00"
+    },
+    {
+      "id": "8594052f-d9ce-4e87-8e30-701c79cb8e39",
+      "sn": "A250900779",
+      "name": "Gandhipuram Terminal",
+      "model": null,
+      "ip_address": null,
+      "last_seen": null,
+      "branch_id": "1adc4486-7ec8-46b6-9b02-fc07c0448f89",
+      "status": "online",
+      "created_at": "2026-02-23T09:55:50.354786+00:00"
+    }
+  ],
+  "employees": [
+    {
+      "name": "Karthikeyan",
+      "device_user_id": 1,
+      "branch_id": "1223e1e3-eb6b-46dd-a297-e5fe96e75993"
+    }
+  ]
+}

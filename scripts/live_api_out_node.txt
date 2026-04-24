@@ -1,0 +1,3 @@
+Testing live API: http://attendance.lasak.in/api/notify-leave
+Status Code: 200
+Response Body: {"success":true,"messageId":"<d742fcb1-28a1-92b6-fc46-7f4ed486a381@gmail.com>"}

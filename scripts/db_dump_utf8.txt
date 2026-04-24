@@ -1,0 +1,14 @@
+[dotenv@17.2.4] injecting env (19) from .env -- tip: ⚙️  suppress all logs with { quiet: true }
+Searching for all employees...
+Total employees found: 10
+- ID: LLcCgNLhBUmPQ5H63s3L, Name: hema, Email: "nhemachandra20@gmail.com"
+- ID: peel_emp_1, Name: Karthikeyan, Email: "karthi.lasak@gmail.com"
+- ID: peel_emp_11, Name: Monika, Email: "monikaa.lasak@gmail.com"
+- ID: peel_emp_17, Name: ShamiliSamporna, Email: "shamli.lasak@gmail.com"
+- ID: peel_emp_2, Name: Elavarasan, Email: "elavarasan.lasak@gmail.com"
+- ID: peel_emp_20, Name: ManikandanRavichandran, Email: "manikandan.lasak@gmail.com"
+- ID: peel_emp_21, Name: Lakshmanan, Email: "lakshmanan.lasak@gmail.com"
+- ID: peel_emp_3, Name: SharangauthamS, Email: "md@lasak.in"
+- ID: peel_emp_8, Name: Sasikeerthika, Email: "sasikeerthika.lasak@gmail.com"
+- ID: peel_emp_9, Name: Brindha, Email: "brindhaa.lasak@gmail.com"
+  >>> POTENTIAL MATCH FOUND: "brindhaa.lasak@gmail.com" <<<

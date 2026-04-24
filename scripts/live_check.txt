@@ -1,0 +1,6 @@
+Fetching http://attendance.lasak.in ...
+Found JS bundle: http://attendance.lasak.in/assets/index-agwkTROI.js?bust=1774086074840
+---- Deployment Check ----
+Contains old buggy find() logic? true
+Contains new patched dbEmail logic? false
+RESULT: The live website is STILL serving the old buggy code on the actual disk.

@@ -1,0 +1,16 @@
+Found 15 logs since yesterday.
+{"punch_type":"check_in","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","verify_mode":1,"timestamp":"2026-03-16T04:18:02.842Z","device_user_id":1,"device_sn":"NFZ8253801012"}
+{"punch_type":"check_in","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","verify_mode":1,"timestamp":"2026-03-16T04:23:35.094Z","device_user_id":17,"device_sn":"NFZ8253801012"}
+{"verify_mode":1,"timestamp":"2026-03-16T04:24:35.140Z","punch_type":"check_in","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","device_sn":"NFZ8253801012","device_user_id":8}
+{"punch_type":"check_in","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","verify_mode":1,"timestamp":"2026-03-16T04:31:26.766Z","device_user_id":11,"device_sn":"NFZ8253801012"}
+{"verify_mode":1,"timestamp":"2026-03-16T04:53:22.263Z","punch_type":"check_in","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","device_sn":"NFZ8253801012","device_user_id":2}
+{"punch_type":"lunch_out","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","verify_mode":1,"timestamp":"2026-03-16T07:38:19.387Z","device_user_id":11,"device_sn":"NFZ8253801012"}
+{"verify_mode":1,"timestamp":"2026-03-16T07:38:37.363Z","punch_type":"lunch_out","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","device_sn":"NFZ8253801012","device_user_id":17}
+{"device_sn":"NFZ8253801012","device_user_id":8,"verify_mode":1,"timestamp":"2026-03-16T07:38:44.347Z","punch_type":"lunch_out","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993"}
+{"device_user_id":11,"device_sn":"NFZ8253801012","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","punch_type":"lunch_in","timestamp":"2026-03-16T08:31:38.274Z","verify_mode":1}
+{"device_user_id":17,"device_sn":"NFZ8253801012","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","punch_type":"lunch_in","timestamp":"2026-03-16T08:31:42.213Z","verify_mode":1}
+{"device_user_id":8,"device_sn":"NFZ8253801012","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","punch_type":"lunch_in","timestamp":"2026-03-16T08:37:47.609Z","verify_mode":1}
+{"branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","punch_type":"check_out","timestamp":"2026-03-16T11:37:45.317Z","verify_mode":1,"device_user_id":17,"device_sn":"NFZ8253801012"}
+{"verify_mode":1,"timestamp":"2026-03-16T11:37:50.282Z","punch_type":"check_out","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","device_sn":"NFZ8253801012","device_user_id":11}
+{"verify_mode":1,"timestamp":"2026-03-16T11:51:54.055Z","punch_type":"check_out","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","device_sn":"NFZ8253801012","device_user_id":8}
+{"device_user_id":21,"device_sn":"NFZ8253801012","punch_type":"check_in","branch_id":"1223e1e3-eb6b-46dd-a297-e5fe96e75993","verify_mode":1,"timestamp":"2026-03-16T12:46:52.034Z"}
