@@ -739,7 +739,15 @@ app.post(['/iclock/cdata', '/iclock/cdata.aspx'], async (req, res) => {
                             upsertData.fingerprint_count = 1;
                             await db.collection('employees').add(upsertData);
                         } else {
-                            await empSnap.docs[0].ref.update(upsertData);
+                            // Only update branch_id and rfid, but KEEP the name from Firestore if it exists
+                            // This prevents biometric devices from overwriting portal changes
+                            const existingData = empSnap.docs[0].data();
+                            const updateData = {
+                                branch_id: upsertData.branch_id || existingData.branch_id
+                            };
+                            if (upsertData.rfid) updateData.rfid = upsertData.rfid;
+                            
+                            await empSnap.docs[0].ref.update(updateData);
                         }
                         count++;
                     } catch (err) {

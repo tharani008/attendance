@@ -25,7 +25,7 @@ const Sidebar = ({ role = 'admin' }) => {
         { path: '/employee/holidays', icon: Calendar, label: 'Holidays' },
     ];
 
-    const { logout } = useAuth();
+    const { logout, user } = useAuth();
 
     return (
         <div className="flex font-sans flex-col h-screen w-72 bg-white text-slate-800 fixed left-0 top-0 shadow-xl z-50 border-r border-sky-100">
@@ -42,6 +42,12 @@ const Sidebar = ({ role = 'admin' }) => {
 
             {/* Navigation Links */}
             <nav className="flex-1 p-4 space-y-2 overflow-y-auto mt-4">
+                {user?.email && (
+                    <div className="px-4 mb-6 py-2 bg-sky-50/50 rounded-xl border border-sky-100/50">
+                        <p className="text-[10px] font-bold text-sky-600 uppercase tracking-widest mb-1 opacity-70">Logged in as</p>
+                        <p className="text-xs font-semibold text-slate-600 truncate" title={user.email}>{user.email}</p>
+                    </div>
+                )}
                 <p className="px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Menu</p>
                 {links.map((link) => {
                     const Icon = link.icon;

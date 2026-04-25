@@ -281,8 +281,32 @@ const BranchDetail = () => {
                 branch_id: employeeFormData.branch_id || id
             };
 
-            await updateDoc(doc(db, 'employees', editingEmployeeId), submissionData);
-            alert('Employee updated successfully!');
+            if (editingEmployeeId) {
+                // If email changed, update Firebase Auth login email too
+                const existingEmp = employees.find(e => e.id === editingEmployeeId);
+                const oldEmail = existingEmp?.email?.toLowerCase().trim();
+                const newEmail = submissionData.email?.toLowerCase().trim();
+                if (oldEmail && newEmail && oldEmail !== newEmail) {
+                    try {
+                        const apiUrl = import.meta.env.VITE_API_URL || window.location.origin;
+                        const authRes = await fetch(`${apiUrl}/api/update-auth-email`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ oldEmail, newEmail })
+                        });
+                        const authData = await authRes.json();
+                        if (!authRes.ok) {
+                            console.warn('[Auth Update] Warning:', authData.error);
+                        } else {
+                            console.log('[Auth Update] Success:', authData.message || 'Email updated in Auth');
+                        }
+                    } catch (authErr) {
+                        console.warn('[Auth Update] Could not update Auth email:', authErr.message);
+                    }
+                }
+                await updateDoc(doc(db, 'employees', editingEmployeeId), submissionData);
+                alert('Employee updated successfully!');
+            }
             setIsEmployeeModalOpen(false);
             setEditingEmployeeId(null);
             fetchBranchData();
