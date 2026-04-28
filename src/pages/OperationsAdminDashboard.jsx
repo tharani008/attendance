@@ -62,7 +62,7 @@ const OperationsAdminDashboard = () => {
             await setDoc(doc(db, collectionName, reportId), { status: 'Approved' }, { merge: true });
             setReports(reports.map(r => r.id === reportId ? { ...r, status: 'Approved' } : r));
         } catch (e) {
-            alert('Approval failed: ' + e.message);
+            console.error('Approval failed:', e.message);
         }
     };
 

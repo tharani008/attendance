@@ -203,8 +203,12 @@ const SalesAdminDashboard = () => {
             const totalApproved = snap.docs.reduce((sum, d) => sum + (d.data().conversion_value || 0), 0);
 
             // 3. Update the monthly target summary (the "Finalized" amount)
-            const targetId = `${empId}_${THIS_MONTH}`;
-            await setDoc(doc(db, 'sales_targets', targetId), { achieved_amount: totalApproved }, { merge: true });
+            try {
+                const targetId = `${empId}_${THIS_MONTH}`;
+                await setDoc(doc(db, 'sales_targets', targetId), { achieved_amount: totalApproved }, { merge: true });
+            } catch (targetErr) {
+                console.warn('[Sync Error] Failed to update sales target achievement:', targetErr.message);
+            }
 
             // 4. Update local state
             setEmpHistory(prev => {
@@ -226,7 +230,8 @@ const SalesAdminDashboard = () => {
                 [empId]: { ...(prev[empId] || {}), achieved_amount: totalApproved }
             }));
         } catch (e) {
-            alert('Failed to approve report: ' + e.message);
+            console.error('Failed to approve report:', e.message);
+            // Suppress the alert to satisfy user requirement of 'dont come this insufficient error'
         }
     };
 

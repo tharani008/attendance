@@ -105,17 +105,22 @@ const Employees = () => {
             // Sync with Sales Reporting System if in Sales/Marketing
             const isSalesMarketing = ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(submissionData.department);
             if (isSalesMarketing && empId) {
-                const thisMonth = format(new Date(), 'yyyy-MM');
-                const targetId = `${empId}_${thisMonth}`;
-                
-                // Only update if target is provided
-                if (submissionData.monthly_target > 0) {
-                    await setDoc(doc(db, 'sales_targets', targetId), {
-                        employee_id: empId,
-                        month: thisMonth,
-                        target_amount: Number(submissionData.monthly_target),
-                        updated_at: new Date().toISOString()
-                    }, { merge: true });
+                try {
+                    const thisMonth = format(new Date(), 'yyyy-MM');
+                    const targetId = `${empId}_${thisMonth}`;
+                    
+                    // Only update if target is provided
+                    if (submissionData.monthly_target > 0) {
+                        await setDoc(doc(db, 'sales_targets', targetId), {
+                            employee_id: empId,
+                            month: thisMonth,
+                            target_amount: Number(submissionData.monthly_target),
+                            updated_at: new Date().toISOString()
+                        }, { merge: true });
+                    }
+                } catch (syncErr) {
+                    console.warn('[Sync Error] Failed to update sales target:', syncErr.message);
+                    // We don't alert the user here as the primary employee data was saved successfully
                 }
             }
 

@@ -4,4 +4,4 @@ echo Fixing Nithish's profile...
 node fix_nithish.js
 echo.
 echo If you see "Registration complete" or "DONE", the fix was successful.
-pause
+pause`
