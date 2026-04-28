@@ -111,7 +111,7 @@ const Login = () => {
 
                 {/* Text Content */}
                 <h1 className="text-2xl font-bold text-slate-800 mb-2 tracking-tight">
-                    {isReset ? 'Reset Password' : 'Admin Portal'}
+                    {isReset ? 'Reset Password' : 'Lasak Tracker'}
                 </h1>
                 <p className="text-slate-400 text-xs leading-relaxed mb-6 max-w-[280px] uppercase tracking-widest font-semibold">
                     {isReset ? 'Enter your email to receive a reset link' : 'Management & Payroll System'}

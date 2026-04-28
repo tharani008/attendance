@@ -21,6 +21,11 @@ const Devices = lazy(() => import('./pages/Devices'));
 const Branches = lazy(() => import('./pages/Branches'));
 const BranchDetail = lazy(() => import('./pages/BranchDetail'));
 const DeviceDetail = lazy(() => import('./pages/DeviceDetail'));
+const SalesReport = lazy(() => import('./pages/SalesReport'));
+const SalesAdminDashboard = lazy(() => import('./pages/SalesAdminDashboard'));
+const ITReport = lazy(() => import('./pages/ITReport'));
+const MechanicalReport = lazy(() => import('./pages/MechanicalReport'));
+const OperationsAdminDashboard = lazy(() => import('./pages/OperationsAdminDashboard'));
 
 // Loading fallback component
 const PageLoader = () => (
@@ -83,6 +88,7 @@ function App() {
               }>
                 <Route path="dashboard" element={<AdminDashboard />} />
                 <Route path="employees" element={<Employees />} />
+                <Route path="employees/:id/dashboard" element={<EmployeeDashboard />} />
                 <Route path="attendance" element={<Attendance />} />
                 <Route path="leaves" element={<Leaves />} />
                 <Route path="permissions" element={<Permissions />} />
@@ -92,6 +98,8 @@ function App() {
                 <Route path="branches" element={<Branches />} />
                 <Route path="branches/:id" element={<BranchDetail />} />
                 <Route path="reports" element={<Reports />} />
+                <Route path="sales" element={<SalesAdminDashboard />} />
+                <Route path="operations" element={<OperationsAdminDashboard />} />
 
                 <Route path="payroll" element={<Payroll />} />
                 <Route index element={<Navigate to="dashboard" replace />} />
@@ -108,6 +116,9 @@ function App() {
                 <Route path="leaves" element={<Leaves />} />
                 <Route path="permissions" element={<Permissions />} />
                 <Route path="holidays" element={<EmployeeHolidays />} />
+                <Route path="sales-report" element={<SalesReport />} />
+                <Route path="it-report" element={<ITReport />} />
+                <Route path="mechanical-report" element={<MechanicalReport />} />
                 <Route index element={<Navigate to="dashboard" replace />} />
               </Route>
 

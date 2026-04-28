@@ -1,17 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../lib/auth';
-import { collection, query, where, getDocs, doc, getDoc, setDoc, orderBy } from 'firebase/firestore';
+import { collection, query, where, getDocs, doc, getDoc, setDoc, orderBy, onSnapshot } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, getDay } from 'date-fns';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, DollarSign, Clock, FileText, Plus, Info } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, DollarSign, Clock, FileText, Plus, Info, XCircle } from 'lucide-react';
 import { calculateEmployeePayroll } from '../utils/payroll';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import SalesReport from './SalesReport';
 
 const EmployeeDashboard = () => {
-    const { user } = useAuth();
+    const { user, role: currentUserRole } = useAuth();
+    const isAdmin = currentUserRole === 'admin' || currentUserRole === 'branch_admin';
     const [currentDate, setCurrentDate] = useState(new Date());
     const [loading, setLoading] = useState(true);
     const [employee, setEmployee] = useState(null);
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+    const [editFormData, setEditFormData] = useState({
+        name: '', email: '', department: '', salary: '', shift_start: '', shift_end: '', role: '', branch_id: '', device_user_id: ''
+    });
     const [attendanceLogs, setAttendanceLogs] = useState([]);
     const [holidays, setHolidays] = useState([]);
     const [leaves, setLeaves] = useState([]);
@@ -19,92 +25,80 @@ const EmployeeDashboard = () => {
     const [payrollStats, setPayrollStats] = useState(null);
     const navigate = useNavigate();
 
-    useEffect(() => { if (user) fetchEmployeeData(); }, [user, currentDate]);
+    const { id: paramId } = useParams();
+    const targetUid = paramId || user?.uid;
+
+    useEffect(() => { 
+        if (!user || !targetUid) return;
+
+        // Use onSnapshot for real-time updates of the employee record
+        const unsub = onSnapshot(doc(db, 'employees', targetUid), (docSnap) => {
+            if (docSnap.exists()) {
+                const emp = { id: docSnap.id, ...docSnap.data() };
+                setEmployee(emp);
+                fetchMonthData(emp, currentDate).finally(() => setLoading(false));
+            } else {
+                // If document doesn't exist, fall back to the one-time fetch logic for virtual profiles
+                fetchEmployeeData();
+            }
+        });
+
+        return () => unsub();
+    }, [user, targetUid, currentDate]);
 
     const fetchEmployeeData = async () => {
+        if (!targetUid) return;
         setLoading(true);
         try {
-            const email = user.email?.toLowerCase().trim();
-            console.log('[DASHBOARD] Searching for employee with email:', email);
+            const empDoc = await getDoc(doc(db, 'employees', targetUid));
             
-            // 1. Direct Lookup by UID (Document ID) - Fastest and required by security rules
-            const empDoc = await getDoc(doc(db, 'employees', user.uid));
-            
-            if (!empDoc.exists()) {
-                console.warn(`[DASHBOARD] No employee record found for UID: ${user.uid}. Searching by email...`);
-                
-                // Fallback: Search by email
-                const q = query(collection(db, 'employees'), where('email', '==', email));
-                const querySnap = await getDocs(q);
-                
-                if (querySnap.empty) {
-                    console.warn(`[DASHBOARD] No employee record found for email: ${email}. Auto-registering basic profile...`);
-                    
-                    const newEmpData = {
-                        name: email === 'nithish.lasak@gmail.com' ? 'Nithish' : (user.displayName || email.split('@')[0].split('.').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')),
-                        email: email,
-                        role: 'employee',
-                        branch_id: email === 'nithish.lasak@gmail.com' ? 'Peelamadu' : 'GANDHIPURAM',
-                        device_user_id: email === 'nithish.lasak@gmail.com' ? '22' : Math.floor(1000 + Math.random() * 9000).toString(),
-                        salary: email === 'nithish.lasak@gmail.com' ? 35000 : 15000,
-                        shift_start: email === 'nithish.lasak@gmail.com' ? '09:00:00' : '10:00:00',
-                        shift_end: email === 'nithish.lasak@gmail.com' ? '18:00:00' : '18:00:00',
-                        department: email === 'nithish.lasak@gmail.com' ? 'Marketing' : 'General',
-                        uid: user.uid,
-                        created_at: new Date().toISOString()
-                    };
-
-                    await setDoc(doc(db, 'employees', user.uid), newEmpData);
-                    const emp = { id: user.uid, ...newEmpData };
-                    setEmployee(emp);
-                    await fetchMonthData(emp, currentDate);
-                    return;
-                }
-
-                const empData = querySnap.docs[0].data();
-                
-                // AUTO-LINK: Link this email record to the current UID
-                await setDoc(doc(db, 'employees', user.uid), {
-                    ...empData,
-                    uid: user.uid,
-                    last_login: new Date().toISOString()
-                });
-
-                const emp = { id: user.uid, ...empData };
+            if (empDoc.exists()) {
+                const emp = { id: empDoc.id, ...empDoc.data() };
                 setEmployee(emp);
                 await fetchMonthData(emp, currentDate);
                 return;
             }
 
-            const emp = { id: empDoc.id, ...empDoc.data() };
-            console.log('[DASHBOARD] Found Employee:', emp.name);
-            console.log('[DASHBOARD] Found Employee:', emp.name);
+            // If we are looking at someone else (paramId exists) and they don't exist, show error
+            if (paramId) {
+                console.error(`[DASHBOARD] Employee record not found for UID: ${paramId}`);
+                setEmployee(null);
+                return;
+            }
+
+            // Self-view logic: Fallback to searching by email for the logged in user
+            const email = user.email?.toLowerCase().trim();
+            const q = query(collection(db, 'employees'), where('email', '==', email));
+            const querySnap = await getDocs(q);
+            
+            if (querySnap.empty) {
+                // Auto-register virtual profile logic...
+                const virtualEmp = {
+                    id: user.uid,
+                    name: email === 'nithish.lasak@gmail.com' ? 'Nithish' : (user.displayName || email.split('@')[0].split('.').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')),
+                    email: email,
+                    role: 'employee',
+                    branch_id: email === 'nithish.lasak@gmail.com' ? 'Peelamadu' : 'GANDHIPURAM',
+                    device_user_id: email === 'nithish.lasak@gmail.com' ? '22' : Math.floor(1000 + Math.random() * 9000).toString(),
+                    salary: email === 'nithish.lasak@gmail.com' ? 35000 : 15000,
+                    shift_start: email === 'nithish.lasak@gmail.com' ? '09:00:00' : '10:00:00',
+                    shift_end: email === 'nithish.lasak@gmail.com' ? '18:00:00' : '18:00:00',
+                    department: email === 'nithish.lasak@gmail.com' ? 'Marketing' : 'General',
+                    uid: user.uid,
+                    is_virtual: true
+                };
+                setEmployee(virtualEmp);
+                await fetchMonthData(virtualEmp, currentDate);
+                return;
+            }
+
+            const empData = querySnap.docs[0].data();
+            const emp = { id: user.uid, ...empData };
             setEmployee(emp);
             await fetchMonthData(emp, currentDate);
+            
         } catch (error) { 
             console.error('[DASHBOARD] Error fetching dashboard data:', error); 
-            
-            // FINAL FALLBACK: If record not found or permission denied, create a Virtual Profile
-            // This ensures the user is NEVER blocked by the "Record Not Found" screen.
-            const email = user.email?.toLowerCase().trim();
-            console.warn('[DASHBOARD] Creating Virtual Profile for:', email);
-            
-            const virtualEmp = {
-                id: user.uid,
-                name: email === 'nithish.lasak@gmail.com' ? 'Nithish' : (user.displayName || email.split('@')[0].split('.').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')),
-                email: email,
-                role: 'employee',
-                branch_id: email === 'nithish.lasak@gmail.com' ? 'Peelamadu' : 'GANDHIPURAM',
-                device_user_id: email === 'nithish.lasak@gmail.com' ? '22' : '9999',
-                salary: email === 'nithish.lasak@gmail.com' ? 35000 : 15000,
-                shift_start: email === 'nithish.lasak@gmail.com' ? '09:00:00' : '10:00:00',
-                shift_end: email === 'nithish.lasak@gmail.com' ? '18:00:00' : '18:00:00',
-                department: email === 'nithish.lasak@gmail.com' ? 'Marketing' : 'General',
-                is_virtual: true
-            };
-            
-            setEmployee(virtualEmp);
-            await fetchMonthData(virtualEmp, currentDate);
         } finally { 
             setLoading(false); 
         }
@@ -407,6 +401,28 @@ const EmployeeDashboard = () => {
                     <p className="text-slate-500 font-medium mt-1">Have a productive day today.</p>
                 </div>
                 <div className="flex flex-wrap gap-4">
+                    {isAdmin && (
+                        <button 
+                            onClick={() => {
+                                setEditFormData({
+                                    name: employee.name,
+                                    email: employee.email,
+                                    department: employee.department || '',
+                                    salary: employee.salary || 0,
+                                    shift_start: employee.shift_start || '09:00:00',
+                                    shift_end: employee.shift_end || '18:00:00',
+                                    role: employee.role || 'employee',
+                                    branch_id: employee.branch_id || '',
+                                    device_user_id: employee.device_user_id || ''
+                                });
+                                setIsEditModalOpen(true);
+                            }}
+                            className="flex items-center gap-2 bg-amber-500 text-white hover:bg-amber-600 px-4 py-2.5 rounded-xl transition-all shadow-md shadow-amber-200 font-semibold"
+                        >
+                            <Plus size={18} />
+                            Edit Employee
+                        </button>
+                    )}
                     <button 
                         onClick={() => navigate('/employee/leaves')}
                         className="flex items-center gap-2 bg-white text-sky-700 border border-sky-100 hover:bg-sky-50 px-4 py-2.5 rounded-xl transition-all shadow-sm font-semibold"
@@ -638,6 +654,87 @@ const EmployeeDashboard = () => {
                     </table>
                 </div>
             </div>
+
+            {/* Sales & Marketing Report Section */}
+            {['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(employee?.department) && (
+                <div className="mt-2">
+                    <SalesReport employeeId={targetUid} readOnly={!!(paramId && isAdmin)} />
+                </div>
+            )}
+
+            {/* Admin Edit Modal */}
+            {isEditModalOpen && (
+                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
+                    <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+                        <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-sky-50/30">
+                            <h2 className="text-xl font-bold text-sky-900">Edit Employee: {employee.name}</h2>
+                            <button onClick={() => setIsEditModalOpen(false)} className="text-slate-400 hover:text-slate-600"><XCircle size={24} /></button>
+                        </div>
+                        <div className="p-6 overflow-y-auto">
+                            <form onSubmit={async (e) => {
+                                e.preventDefault();
+                                try {
+                                    const { setDoc, doc } = await import('firebase/firestore');
+                                    await setDoc(doc(db, 'employees', targetUid), {
+                                        ...editFormData,
+                                        device_user_id: editFormData.device_user_id ? Number(editFormData.device_user_id) : null
+                                    }, { merge: true });
+                                    setIsEditModalOpen(false);
+                                    alert('Employee updated successfully!');
+                                    fetchEmployeeData();
+                                } catch (err) {
+                                    alert('Error updating: ' + err.message);
+                                }
+                            }} className="space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-500 mb-1">NAME</label>
+                                        <input type="text" value={editFormData.name} onChange={e => setEditFormData({...editFormData, name: e.target.value})} className="w-full p-2 border rounded" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-500 mb-1">EMAIL</label>
+                                        <input type="email" value={editFormData.email} onChange={e => setEditFormData({...editFormData, email: e.target.value})} className="w-full p-2 border rounded" />
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-500 mb-1">DEPARTMENT</label>
+                                        <input type="text" value={editFormData.department} onChange={e => setEditFormData({...editFormData, department: e.target.value})} className="w-full p-2 border rounded" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-500 mb-1">DEVICE USER ID</label>
+                                        <input type="text" value={editFormData.device_user_id} onChange={e => setEditFormData({...editFormData, device_user_id: e.target.value})} className="w-full p-2 border rounded" />
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-500 mb-1">SALARY (₹)</label>
+                                        <input type="number" value={editFormData.salary} onChange={e => setEditFormData({...editFormData, salary: e.target.value})} className="w-full p-2 border rounded" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-500 mb-1">RFID</label>
+                                        <input type="text" value={editFormData.rfid || ''} onChange={e => setEditFormData({...editFormData, rfid: e.target.value})} className="w-full p-2 border rounded" />
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-500 mb-1">SHIFT START</label>
+                                        <input type="time" value={editFormData.shift_start} onChange={e => setEditFormData({...editFormData, shift_start: e.target.value})} className="w-full p-2 border rounded" />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-500 mb-1">SHIFT END</label>
+                                        <input type="time" value={editFormData.shift_end} onChange={e => setEditFormData({...editFormData, shift_end: e.target.value})} className="w-full p-2 border rounded" />
+                                    </div>
+                                </div>
+                                <div className="flex justify-end gap-3 mt-6">
+                                    <button type="button" onClick={() => setIsEditModalOpen(false)} className="px-4 py-2 text-slate-500">Cancel</button>
+                                    <button type="submit" className="px-6 py-2 bg-sky-600 text-white rounded-lg font-bold">Save Changes</button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };

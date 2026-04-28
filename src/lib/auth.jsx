@@ -15,6 +15,7 @@ export const AuthProvider = ({ children }) => {
     const [user, setUser] = useState(null);
     const [role, setRole] = useState(null);
     const [branchId, setBranchId] = useState(null);
+    const [department, setDepartment] = useState(null);
     const [loading, setLoading] = useState(true);
     const [initialized, setInitialized] = useState(false);
 
@@ -28,6 +29,7 @@ export const AuthProvider = ({ children }) => {
             } else {
                 setRole(null);
                 setBranchId(null);
+                setDepartment(null);
                 setLoading(false);
                 setInitialized(true);
             }
@@ -61,26 +63,31 @@ export const AuthProvider = ({ children }) => {
                             
                             setRole(empData.role || 'employee');
                             setBranchId(empData.branch_id || null);
+                            setDepartment(empData.department || null);
                             console.log(`[AUTH] Auto-linked ${email} to UID ${userId}`);
                             return;
                         }
                     }
                     setRole('employee');
                     setBranchId(null);
+                    setDepartment(null);
                 } else {
                     const empData = docSnap.data();
                     setRole(empData.role || 'employee');
                     setBranchId(empData.branch_id || null);
+                    setDepartment(empData.department || null);
                 }
             }
  else {
                 setRole(null);
                 setBranchId(null);
+                setDepartment(null);
             }
         } catch (error) {
             console.error('Error fetching user role:', error);
             setRole('employee');
             setBranchId(null);
+            setDepartment(null);
         } finally {
             setLoading(false);
             setInitialized(true);
@@ -108,7 +115,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     return (
-        <AuthContext.Provider value={{ user, role, branchId, login, signup, logout, resetPassword, loading, initialized }}>
+        <AuthContext.Provider value={{ user, role, branchId, department, login, signup, logout, resetPassword, loading, initialized }}>
             {!initialized && loading ? (
                 <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
                     <div className="w-10 h-10 border-4 border-sky-500 border-t-transparent rounded-full animate-spin mb-4"></div>

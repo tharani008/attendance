@@ -10,6 +10,12 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     if (!user) return <Navigate to="/login" replace />;
 
     if (allowedRoles && !allowedRoles.includes(role)) {
+        // If user is admin/manager/branch_admin, they are allowed to see employee routes too
+        const isAdmin = role === 'admin' || role === 'branch_admin' || role === 'manager';
+        if (isAdmin && allowedRoles.includes('employee')) {
+            return children;
+        }
+
         if (role === 'admin' || role === 'branch_admin' || role === 'manager') return <Navigate to="/admin/dashboard" replace />;
         if (role === 'employee') return <Navigate to="/employee/dashboard" replace />;
         return <Navigate to="/login" replace />;

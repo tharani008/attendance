@@ -1,7 +1,8 @@
 
 import React, { useEffect, useState } from 'react';
-import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy } from 'firebase/firestore';
+import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, setDoc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { format } from 'date-fns';
 import AttendanceCalendar from '../components/AttendanceCalendar';
 import { Plus, Edit, Trash2, Calendar as CalendarIcon, XCircle } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -19,7 +20,8 @@ const Employees = () => {
     const [formData, setFormData] = useState({
         name: '', email: '', device_user_id: null, department: '', salary: '',
         salary_type: 'Monthly', allowed_leaves: '', shift_start: '10:00:00',
-        shift_end: '18:00:00', rfid: '', role: 'employee', branch_id: ''
+        shift_end: '18:00:00', rfid: '', role: 'employee', branch_id: '',
+        monthly_target: ''
     });
     const [editingId, setEditingId] = useState(null);
 
@@ -64,9 +66,11 @@ const Employees = () => {
                 shift_end: formData.shift_end || '18:00:00',
                 rfid: formData.rfid || '',
                 role: formData.role || 'employee',
-                branch_id: formData.branch_id || (currentUserRole === 'branch_admin' ? currentUserBranchId : null)
+                branch_id: formData.branch_id || (currentUserRole === 'branch_admin' ? currentUserBranchId : null),
+                monthly_target: formData.monthly_target || 0
             };
 
+            let empId = editingId;
             if (editingId) {
                 // If email changed, update Firebase Auth login email too
                 const existingEmp = employees.find(e => e.id === editingId);
@@ -92,17 +96,34 @@ const Employees = () => {
                 }
                 await updateDoc(doc(db, 'employees', editingId), submissionData);
                 setEmployees(employees.map(emp => emp.id === editingId ? { ...emp, ...submissionData } : emp));
-                alert('Employee updated successfully!');
-
             } else {
                 const docRef = await addDoc(collection(db, 'employees'), submissionData);
-                setEmployees([...employees, { id: docRef.id, ...submissionData }]);
-                alert('Employee added successfully!');
+                empId = docRef.id;
+                setEmployees([...employees, { id: empId, ...submissionData }]);
             }
 
+            // Sync with Sales Reporting System if in Sales/Marketing
+            const isSalesMarketing = ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(submissionData.department);
+            if (isSalesMarketing && empId) {
+                const thisMonth = format(new Date(), 'yyyy-MM');
+                const targetId = `${empId}_${thisMonth}`;
+                
+                // Only update if target is provided
+                if (submissionData.monthly_target > 0) {
+                    await setDoc(doc(db, 'sales_targets', targetId), {
+                        employee_id: empId,
+                        month: thisMonth,
+                        target_amount: Number(submissionData.monthly_target),
+                        updated_at: new Date().toISOString()
+                    }, { merge: true });
+                }
+            }
+
+            alert(editingId ? 'Employee updated successfully!' : 'Employee added successfully!');
             setIsModalOpen(false);
             setEditingId(null);
-            setFormData({ name: '', email: '', device_user_id: null, department: '', salary: '', salary_type: 'Monthly', allowed_leaves: '', shift_start: '10:00:00', shift_end: '18:00:00', rfid: '', role: 'employee', branch_id: '' });
+            setFormData({ name: '', email: '', device_user_id: null, department: '', salary: '', salary_type: 'Monthly', allowed_leaves: '', shift_start: '10:00:00', shift_end: '18:00:00', rfid: '', role: 'employee', branch_id: '', monthly_target: '' });
+            fetchEmployees();
         } catch (error) {
             console.error('Error saving employee:', error);
             alert('Error saving employee: ' + error.message);
@@ -116,7 +137,8 @@ const Employees = () => {
             department: emp.department, salary: emp.salary, salary_type: emp.salary_type,
             allowed_leaves: emp.allowed_leaves, shift_start: emp.shift_start,
             shift_end: emp.shift_end, rfid: emp.rfid || '', role: emp.role || 'employee',
-            branch_id: emp.branch_id
+            branch_id: emp.branch_id,
+            monthly_target: emp.monthly_target || ''
         });
         setIsModalOpen(true);
     };
@@ -214,7 +236,7 @@ const Employees = () => {
                                         </td>
                                         <td className="p-4 px-8 text-right">
                                             <div className="flex space-x-2 justify-end">
-                                                <button onClick={() => handleViewCalendar(emp)} className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors" title="View Calendar">
+                                                <button onClick={() => navigate(`/admin/employees/${emp.id}/dashboard`, { state: { employee: emp } })} className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors" title="View Dashboard">
                                                     <CalendarIcon size={18} />
                                                 </button>
                                                 {!isReadOnly && (
@@ -238,7 +260,7 @@ const Employees = () => {
             </div>
 
             {isModalOpen && (
-                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
                     <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
                         <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-sky-50/30">
                             <h2 className="text-xl font-bold text-sky-900">{editingId ? 'Edit Employee' : 'Add New Employee'}</h2>
@@ -308,6 +330,20 @@ const Employees = () => {
                                             <input type="number" name="allowed_leaves" value={formData.allowed_leaves || ''} onChange={handleInputChange} placeholder="e.g. 1" className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
                                         </div>
                                     </div>
+                                    {['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(formData.department) && (
+                                        <div className="p-4 bg-violet-50 rounded-xl border border-violet-100 animate-in fade-in slide-in-from-top-2 duration-300">
+                                            <label className="block text-xs font-bold text-violet-700 uppercase tracking-wider mb-1">Monthly Sales Target (₹)</label>
+                                            <p className="text-[10px] text-violet-400 mb-2 font-medium italic">Setting this will automatically update the Sales Reporting system for the current month.</p>
+                                            <input 
+                                                type="number" 
+                                                name="monthly_target" 
+                                                value={formData.monthly_target || ''} 
+                                                onChange={handleInputChange} 
+                                                placeholder="e.g. 500000" 
+                                                className="w-full px-4 py-2 border-2 border-violet-200 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm font-bold text-violet-700" 
+                                            />
+                                        </div>
+                                    )}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Shift Start Time</label>
@@ -332,7 +368,7 @@ const Employees = () => {
             )}
 
             {isCalendarOpen && selectedEmployeeForCalendar && (
-                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
                     <div className="bg-white p-6 rounded-2xl shadow-xl w-full max-w-5xl max-h-[90vh] overflow-y-auto">
                         <div className="flex justify-between items-center mb-6">
                             <h2 className="text-2xl font-bold text-slate-800">Calendar: <span className="text-sky-600">{selectedEmployeeForCalendar.name}</span></h2>

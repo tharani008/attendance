@@ -591,7 +591,7 @@ const BranchDetail = () => {
 
             {/* Edit Employee Modal */}
             {isEmployeeModalOpen && (
-                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
                     <div className="bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden animate-in fade-in zoom-in duration-200">
                         <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-sky-50/30">
                             <h2 className="text-xl font-bold text-sky-900">Edit Employee</h2>

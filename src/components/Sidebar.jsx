@@ -1,11 +1,16 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, LogOut, ClipboardList, Calendar, BarChart, DollarSign, Clock, Monitor, MapPin } from 'lucide-react';
+import { LayoutDashboard, Users, LogOut, ClipboardList, Calendar, BarChart, BarChart2, DollarSign, Clock, Monitor, MapPin, TrendingUp } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useAuth } from '../lib/auth';
 
 const Sidebar = ({ role = 'admin' }) => {
+    const { logout, user, department } = useAuth();
     const isAdminView = role === 'admin' || role === 'manager' || role === 'branch_admin';
+    const isSalesMarketing = ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(department);
+    const isIT = ['IT', 'IT Department', 'Information Technology'].includes(department);
+    const isMechanical = ['Mechanical', 'Mechanical Department'].includes(department);
+
     const links = isAdminView ? [
         { path: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
         { path: '/admin/employees', icon: Users, label: 'Employees' },
@@ -15,6 +20,8 @@ const Sidebar = ({ role = 'admin' }) => {
         { path: '/admin/holidays', icon: Calendar, label: 'Holidays' },
         { path: '/admin/payroll', icon: DollarSign, label: 'Payroll' },
         { path: '/admin/reports', icon: BarChart, label: 'Reports' },
+        ...(role === 'admin' || isSalesMarketing ? [{ path: '/admin/sales', icon: TrendingUp, label: 'Sales & Marketing' }] : []),
+        ...(role === 'admin' || isIT || isMechanical ? [{ path: '/admin/operations', icon: BarChart2, label: 'Operations Admin' }] : []),
         { path: '/admin/branches', icon: MapPin, label: 'Branches' },
         { path: '/admin/devices', icon: Monitor, label: 'Devices' },
     ] : [
@@ -23,9 +30,10 @@ const Sidebar = ({ role = 'admin' }) => {
         { path: '/employee/leaves', icon: Calendar, label: 'My Leaves' },
         { path: '/employee/permissions', icon: Clock, label: 'My Permissions' },
         { path: '/employee/holidays', icon: Calendar, label: 'Holidays' },
+        ...(isSalesMarketing ? [{ path: '/employee/sales-report', icon: TrendingUp, label: 'Sales Report' }] : []),
+        ...(isIT ? [{ path: '/employee/it-report', icon: Code, label: 'IT Report' }] : []),
+        ...(isMechanical ? [{ path: '/employee/mechanical-report', icon: Settings, label: 'Mechanical Report' }] : []),
     ];
-
-    const { logout, user } = useAuth();
 
     return (
         <div className="flex font-sans flex-col h-screen w-72 bg-white text-slate-800 fixed left-0 top-0 shadow-xl z-50 border-r border-sky-100">
@@ -33,7 +41,7 @@ const Sidebar = ({ role = 'admin' }) => {
             <div className="p-8 border-b border-sky-50 flex items-center space-x-3">
                 <img src="/logo.png" alt="Logo" className="h-10 w-10 object-contain rounded-xl" />
                 <div>
-                    <h1 className="text-xl font-bold tracking-tight text-sky-900">Lasak Attendance</h1>
+                    <h1 className="text-xl font-bold tracking-tight text-sky-900">Lasak Tracker</h1>
                     <p className="text-xs text-sky-500 font-bold tracking-[0.2em] uppercase">
                         {isAdminView ? (role === 'admin' ? 'Admin Portal' : role === 'branch_admin' ? 'Branch Portal' : 'Manager Portal') : 'Employee Portal'}
                     </p>

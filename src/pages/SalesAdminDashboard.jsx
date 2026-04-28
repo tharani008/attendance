@@ -1,0 +1,624 @@
+import React, { useState, useEffect } from 'react';
+import { useAuth } from '../lib/auth';
+import {
+    collection, query, where, getDocs, doc, getDoc, setDoc
+} from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { format, subMonths } from 'date-fns';
+import {
+    BarChart2, Users, Target, TrendingUp, Phone, PhoneCall,
+    IndianRupee, AlertCircle, Loader2, ChevronDown, ChevronUp,
+    RefreshCw, Pencil, Check, X, Search, Calendar, Download
+} from 'lucide-react';
+
+const THIS_MONTH = format(new Date(), 'yyyy-MM');
+const TODAY      = format(new Date(), 'yyyy-MM-dd');
+
+/* ── summary card ── */
+const StatCard = ({ label, value, sub, color = 'sky', icon: Icon }) => {
+    const colors = {
+        sky:     'from-sky-50 to-sky-100/50 border-sky-200 text-sky-700',
+        indigo:  'from-indigo-50 to-indigo-100/50 border-indigo-200 text-indigo-700',
+        violet:  'from-violet-50 to-violet-100/50 border-violet-200 text-violet-700',
+        emerald: 'from-emerald-50 to-emerald-100/50 border-emerald-200 text-emerald-700',
+        rose:    'from-rose-50 to-rose-100/50 border-rose-200 text-rose-700',
+        amber:   'from-amber-50 to-amber-100/50 border-amber-200 text-amber-700',
+    };
+    return (
+        <div className={`bg-gradient-to-br ${colors[color]} border rounded-2xl p-5 flex flex-col gap-2`}>
+            <div className="flex items-center justify-between">
+                <p className="text-[10px] uppercase font-bold tracking-widest opacity-70">{label}</p>
+                {Icon && <Icon size={16} className="opacity-50" />}
+            </div>
+            <p className="text-2xl font-black">{value}</p>
+            {sub && <p className="text-xs font-medium opacity-60">{sub}</p>}
+        </div>
+    );
+};
+
+/* ── inline target editor ── */
+const TargetEditor = ({ employeeId, current, onSaved }) => {
+    const [editing, setEditing] = useState(false);
+    const [val, setVal]         = useState(current);
+    const [saving, setSaving]   = useState(false);
+
+    const save = async () => {
+        setSaving(true);
+        try {
+            const targetId = `${employeeId}_${THIS_MONTH}`;
+            await setDoc(doc(db, 'sales_targets', targetId),
+                { target_amount: parseFloat(val) || 0 },
+                { merge: true }
+            );
+            setEditing(false);
+            onSaved(parseFloat(val) || 0);
+        } catch (e) {
+            alert('Failed to save target: ' + e.message);
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    if (!editing) return (
+        <button
+            onClick={() => setEditing(true)}
+            className="flex items-center gap-1 text-sm font-bold text-slate-700 hover:text-violet-600 transition-colors group"
+        >
+            ₹{(current || 0).toLocaleString('en-IN')}
+            <Pencil size={12} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+        </button>
+    );
+
+    return (
+        <div className="flex items-center gap-1">
+            <span className="text-sm text-slate-400">₹</span>
+            <input
+                autoFocus
+                type="number"
+                value={val}
+                onChange={e => setVal(e.target.value)}
+                className="w-28 px-2 py-1 border-2 border-violet-300 rounded-lg text-sm font-bold focus:outline-none focus:border-violet-500"
+            />
+            <button onClick={save} disabled={saving} className="p-1 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 disabled:opacity-50">
+                {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+            </button>
+            <button onClick={() => setEditing(false)} className="p-1 bg-slate-100 text-slate-500 rounded-lg hover:bg-slate-200">
+                <X size={12} />
+            </button>
+        </div>
+    );
+};
+
+/* ── main component ── */
+const SalesAdminDashboard = () => {
+    const { role, branchId } = useAuth();
+    const [employees, setEmployees]     = useState([]);
+    const [targets, setTargets]         = useState({});   // empId -> target doc
+    const [todayReports, setTodayReports] = useState({}); // empId -> today's report
+    const [monthTotals, setMonthTotals] = useState({});   // empId -> aggregated month totals
+    const [loading, setLoading]         = useState(true);
+    const [search, setSearch]           = useState('');
+    const [expandedEmp, setExpandedEmp] = useState(null);
+    const [empHistory, setEmpHistory]   = useState({});   // empId -> []
+
+    useEffect(() => { loadAll(); }, []);
+
+    const loadAll = async () => {
+        setLoading(true);
+        try {
+            /* 1. fetch S&M employees */
+            let empQ = query(
+                collection(db, 'employees'),
+                where('department', 'in', ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'])
+            );
+            if (role === 'branch_admin' && branchId) {
+                empQ = query(
+                    collection(db, 'employees'),
+                    where('department', 'in', ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing']),
+                    where('branch_id', '==', branchId)
+                );
+            }
+            const empSnap = await getDocs(empQ);
+            const emps = empSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            setEmployees(emps);
+
+            if (emps.length === 0) { setLoading(false); return; }
+
+            /* 2. fetch this month's targets */
+            const tgtIds = emps.map(e => `${e.id}_${THIS_MONTH}`);
+            const tgtMap = {};
+            await Promise.all(tgtIds.map(async (tId) => {
+                const snap = await getDoc(doc(db, 'sales_targets', tId));
+                if (snap.exists()) tgtMap[snap.data().employee_id] = { id: snap.id, ...snap.data() };
+            }));
+            setTargets(tgtMap);
+
+            /* 3. fetch today's reports */
+            const todayMap = {};
+            const repSnap = await getDocs(
+                query(collection(db, 'sales_daily_reports'), where('date', '==', TODAY))
+            );
+            repSnap.docs.forEach(d => {
+                const rd = d.data();
+                if (emps.some(e => e.id === rd.employee_id)) todayMap[rd.employee_id] = rd;
+            });
+            setTodayReports(todayMap);
+
+            /* 4. fetch month totals per employee */
+            const monthMap = {};
+            const monthSnap = await getDocs(
+                query(collection(db, 'sales_daily_reports'), where('month', '==', THIS_MONTH))
+            );
+            monthSnap.docs.forEach(d => {
+                const rd = d.data();
+                if (!emps.some(e => e.id === rd.employee_id)) return;
+                if (!monthMap[rd.employee_id]) {
+                    monthMap[rd.employee_id] = { daily_calls: 0, connected_calls: 0, prospects: 0, expected_conversions: 0, conversion_value: 0, days: 0 };
+                }
+                const m = monthMap[rd.employee_id];
+                m.daily_calls          += rd.daily_calls          || 0;
+                m.connected_calls      += rd.connected_calls      || 0;
+                m.prospects            += rd.prospects            || 0;
+                m.expected_conversions += rd.expected_conversions || 0;
+                m.conversion_value     += rd.conversion_value     || 0;
+                m.days                 += 1;
+            });
+            setMonthTotals(monthMap);
+
+        } catch (e) {
+            console.error('[SalesAdmin] load error:', e);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const loadEmpHistory = async (empId) => {
+        if (empHistory[empId]) return;
+        try {
+            const snap = await getDocs(
+                query(collection(db, 'sales_daily_reports'),
+                    where('employee_id', '==', empId),
+                    where('month', '==', THIS_MONTH))
+            );
+            const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+                .sort((a, b) => b.date.localeCompare(a.date));
+            setEmpHistory(prev => ({ ...prev, [empId]: rows }));
+        } catch (e) {
+            console.error('[SalesAdmin] history error:', e);
+        }
+    };
+
+    const approveReport = async (reportId, empId) => {
+        try {
+            // 1. Approve the specific daily report
+            await setDoc(doc(db, 'sales_daily_reports', reportId), { status: 'Approved' }, { merge: true });
+            
+            // 2. Fetch all reports for this month to recalculate APPROVED total
+            const snap = await getDocs(
+                query(collection(db, 'sales_daily_reports'),
+                    where('employee_id', '==', empId),
+                    where('month', '==', THIS_MONTH),
+                    where('status', '==', 'Approved'))
+            );
+            const totalApproved = snap.docs.reduce((sum, d) => sum + (d.data().conversion_value || 0), 0);
+
+            // 3. Update the monthly target summary (the "Finalized" amount)
+            const targetId = `${empId}_${THIS_MONTH}`;
+            await setDoc(doc(db, 'sales_targets', targetId), { achieved_amount: totalApproved }, { merge: true });
+
+            // 4. Update local state
+            setEmpHistory(prev => {
+                const hist = prev[empId] || [];
+                return {
+                    ...prev,
+                    [empId]: hist.map(r => r.id === reportId ? { ...r, status: 'Approved' } : r)
+                };
+            });
+            setTodayReports(prev => {
+                const tr = prev[empId];
+                if (tr && tr.id === reportId) {
+                    return { ...prev, [empId]: { ...tr, status: 'Approved' } };
+                }
+                return prev;
+            });
+            setTargets(prev => ({
+                ...prev,
+                [empId]: { ...(prev[empId] || {}), achieved_amount: totalApproved }
+            }));
+        } catch (e) {
+            alert('Failed to approve report: ' + e.message);
+        }
+    };
+
+    const handleExportCSV = async () => {
+        try {
+            const snap = await getDocs(
+                query(collection(db, 'sales_daily_reports'), where('month', '==', THIS_MONTH), where('status', '==', 'Approved'))
+            );
+            if (snap.empty) {
+                alert('No approved reports found for this month.');
+                return;
+            }
+            
+            const empMap = employees.reduce((acc, e) => ({ ...acc, [e.id]: e.name }), {});
+            let csv = 'Employee,Date,Calls,Connected,Prospects,Expected Conversions,Value (Rs)\n';
+            snap.docs.forEach(d => {
+                const r = d.data();
+                csv += `"${empMap[r.employee_id] || r.employee_id}","${r.date}",${r.daily_calls || 0},${r.connected_calls || 0},${r.prospects || 0},${r.expected_conversions || 0},${r.conversion_value || 0}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = `Sales_Report_${THIS_MONTH}_Approved.csv`;
+            link.click();
+        } catch (e) {
+            alert('Failed to export CSV: ' + e.message);
+        }
+    };
+
+    const handleAddCalendarReminder = () => {
+        const title = encodeURIComponent('Weekly Sales Report Review');
+        const details = encodeURIComponent('Review and approve weekly sales reports for the team.');
+        const recur = encodeURIComponent('RRULE:FREQ=WEEKLY;BYDAY=SA');
+        const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&details=${details}&recur=${recur}`;
+        window.open(url, '_blank');
+    };
+
+    /* ── aggregate totals across all S&M emps ── */
+    const allTotals = employees.reduce((acc, emp) => {
+        const mt = monthTotals[emp.id] || {};
+        const tg = targets[emp.id] || {};
+        acc.totalTarget   += tg.target_amount   || 0;
+        acc.totalAchieved += tg.achieved_amount  || 0;
+        acc.totalCalls    += mt.daily_calls      || 0;
+        acc.totalProspects+= mt.prospects        || 0;
+        return acc;
+    }, { totalTarget: 0, totalAchieved: 0, totalCalls: 0, totalProspects: 0 });
+
+    const filteredEmps = employees.filter(e =>
+        e.name?.toLowerCase().includes(search.toLowerCase()) ||
+        e.email?.toLowerCase().includes(search.toLowerCase())
+    );
+
+    if (loading) return (
+        <div className="flex items-center justify-center py-24">
+            <Loader2 className="animate-spin text-violet-500" size={36} />
+        </div>
+    );
+
+    return (
+        <div className="space-y-8 pb-16">
+            {/* ─── page header ─── */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                    <h1 className="text-3xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+                        <div className="p-2 bg-gradient-to-br from-violet-600 to-indigo-600 rounded-xl shadow-lg shadow-violet-200">
+                            <BarChart2 size={24} className="text-white" />
+                        </div>
+                        Sales & Marketing Dashboard
+                    </h1>
+                    <p className="text-slate-500 font-medium mt-1 ml-14">
+                        {format(new Date(), 'MMMM yyyy')} — Real-time team performance
+                    </p>
+                </div>
+                <div className="flex gap-3 flex-wrap">
+                    <button
+                        onClick={handleAddCalendarReminder}
+                        className="flex items-center gap-2 text-sm font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 hover:text-violet-600 px-4 py-2 rounded-xl transition-all shadow-sm"
+                    >
+                        <Calendar size={15} className="text-violet-500" /> Weekly Review Reminder
+                    </button>
+                    <button
+                        onClick={handleExportCSV}
+                        className="flex items-center gap-2 text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-md shadow-emerald-200 px-4 py-2 rounded-xl transition-all"
+                    >
+                        <Download size={15} /> Export Approved
+                    </button>
+                    <button
+                        onClick={loadAll}
+                        className="flex items-center gap-2 text-sm font-semibold text-slate-500 hover:text-violet-600 border border-slate-200 hover:border-violet-200 px-4 py-2 rounded-xl transition-all"
+                    >
+                        <RefreshCw size={15} /> Refresh
+                    </button>
+                </div>
+            </div>
+
+            {/* ─── summary cards ─── */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <StatCard label="Team Members"     value={employees.length}    icon={Users}       color="indigo" />
+                <StatCard label="Total Target"     value={`₹${(allTotals.totalTarget).toLocaleString('en-IN')}`} icon={Target}      color="violet"  sub="This month" />
+                <StatCard label="Total Achieved"   value={`₹${(allTotals.totalAchieved).toLocaleString('en-IN')}`} icon={IndianRupee} color="emerald" sub="Collected so far" />
+                <StatCard label="Team Calls"       value={allTotals.totalCalls} icon={Phone}       color="sky"    sub="This month total" />
+            </div>
+
+            {/* ─── overall team goal progress ─── */}
+            {allTotals.totalTarget > 0 && (
+                <div className="bg-gradient-to-br from-violet-900 to-indigo-950 p-8 rounded-3xl shadow-2xl relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-3xl" />
+                    <div className="absolute bottom-0 left-0 w-48 h-48 bg-violet-500/10 rounded-full translate-y-1/2 -translate-x-1/2 blur-2xl" />
+                    
+                    <div className="relative z-10">
+                        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-8">
+                            <div>
+                                <div className="flex items-center gap-2 mb-2">
+                                    <TrendingUp className="text-emerald-400" size={20} />
+                                    <p className="text-[10px] text-violet-200 uppercase font-bold tracking-[0.2em]">Overall Team Performance</p>
+                                </div>
+                                <h3 className="text-4xl font-black text-white tracking-tight">Team Goal Progress</h3>
+                            </div>
+                            <div className="text-left md:text-right">
+                                <p className="text-5xl font-black text-emerald-400">
+                                    {((allTotals.totalAchieved / allTotals.totalTarget) * 100).toFixed(1)}%
+                                </p>
+                                <p className="text-sm font-bold text-violet-200 opacity-60">Overall Achievement</p>
+                            </div>
+                        </div>
+
+                        {/* big progress bar */}
+                        <div className="h-4 bg-white/10 rounded-full overflow-hidden mb-6 p-1 border border-white/5">
+                            <div 
+                                className="h-full bg-gradient-to-r from-violet-500 via-indigo-500 to-emerald-400 rounded-full transition-all duration-1000 shadow-[0_0_20px_rgba(52,211,153,0.3)]"
+                                style={{ width: `${Math.min(100, (allTotals.totalAchieved / allTotals.totalTarget) * 100)}%` }}
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-white/10">
+                            <div>
+                                <p className="text-[10px] text-violet-300 uppercase font-bold tracking-widest mb-1">Combined Target</p>
+                                <p className="text-xl font-black text-white">₹{allTotals.totalTarget.toLocaleString('en-IN')}</p>
+                            </div>
+                            <div>
+                                <p className="text-[10px] text-violet-300 uppercase font-bold tracking-widest mb-1">Approved Achievement</p>
+                                <p className="text-xl font-black text-emerald-400">₹{allTotals.totalAchieved.toLocaleString('en-IN')}</p>
+                            </div>
+                            <div>
+                                <p className="text-[10px] text-violet-300 uppercase font-bold tracking-widest mb-1">Remaining to Goal</p>
+                                <p className="text-xl font-black text-rose-400">₹{Math.max(0, allTotals.totalTarget - allTotals.totalAchieved).toLocaleString('en-IN')}</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* ─── no employees state ─── */}
+            {employees.length === 0 && (
+                <div className="text-center py-16 bg-violet-50/50 rounded-2xl border border-violet-100">
+                    <BarChart2 size={40} className="mx-auto text-violet-300 mb-4" />
+                    <h3 className="text-lg font-bold text-slate-700 mb-1">No Sales & Marketing Employees Found</h3>
+                    <p className="text-slate-500 text-sm">Employees with department set to "Sales and Marketing" will appear here.</p>
+                </div>
+            )}
+
+            {/* ─── employee list ─── */}
+            {employees.length > 0 && (
+                <div className="space-y-4">
+                    {/* search */}
+                    <div className="relative max-w-sm">
+                        <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <input
+                            type="text"
+                            placeholder="Search employees…"
+                            value={search}
+                            onChange={e => setSearch(e.target.value)}
+                            className="w-full pl-9 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-violet-400 bg-white"
+                        />
+                    </div>
+
+                    {filteredEmps.map(emp => {
+                        const tg = targets[emp.id] || {};
+                        const mt = monthTotals[emp.id] || {};
+                        const today = todayReports[emp.id];
+                        const achieved  = tg.achieved_amount || 0;
+                        const targetAmt = tg.target_amount   || 0;
+                        const remaining = Math.max(0, targetAmt - achieved);
+                        const pct       = targetAmt > 0 ? Math.min(100, (achieved / targetAmt) * 100) : 0;
+                        const isOpen    = expandedEmp === emp.id;
+
+                        return (
+                            <div key={emp.id} className="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+                                {/* ── employee header row ── */}
+                                <div className="p-5 flex flex-col md:flex-row gap-4 items-start md:items-center">
+                                    {/* avatar + name */}
+                                    <div className="flex items-center gap-3 min-w-0 flex-1">
+                                        <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-violet-500 to-indigo-600 flex items-center justify-center text-white font-black text-sm shadow-md flex-shrink-0">
+                                            {emp.name?.charAt(0)?.toUpperCase() || '?'}
+                                        </div>
+                                        <div className="min-w-0">
+                                            <p className="font-bold text-slate-800 truncate">{emp.name}</p>
+                                            <p className="text-xs text-slate-400 truncate">{emp.branch_id || 'No Branch'}</p>
+                                        </div>
+                                    </div>
+
+                                    {/* target */}
+                                    <div className="flex flex-col min-w-[130px]">
+                                        <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Monthly Target</p>
+                                        <TargetEditor
+                                            employeeId={emp.id}
+                                            current={targetAmt}
+                                            onSaved={(v) => setTargets(prev => ({
+                                                ...prev,
+                                                [emp.id]: { ...(prev[emp.id] || {}), target_amount: v }
+                                            }))}
+                                        />
+                                    </div>
+
+                                    {/* achieved */}
+                                    <div className="flex flex-col min-w-[120px]">
+                                        <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Achieved</p>
+                                        <p className="text-sm font-bold text-emerald-600">₹{achieved.toLocaleString('en-IN')}</p>
+                                    </div>
+
+                                    {/* remaining */}
+                                    <div className="flex flex-col min-w-[120px]">
+                                        <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Remaining</p>
+                                        <p className={`text-sm font-bold ${remaining === 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
+                                            ₹{remaining.toLocaleString('en-IN')}
+                                        </p>
+                                    </div>
+
+                                    {/* today submitted? */}
+                                    <div className="flex flex-col items-center min-w-[80px]">
+                                        <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Today</p>
+                                        {today ? (
+                                            <span className="flex items-center gap-1 text-xs font-bold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-full border border-emerald-100">
+                                                <Check size={11} /> Submitted
+                                            </span>
+                                        ) : (
+                                            <span className="flex items-center gap-1 text-xs font-bold text-amber-600 bg-amber-50 px-2 py-1 rounded-full border border-amber-100">
+                                                <AlertCircle size={11} /> Pending
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {/* expand button */}
+                                    <button
+                                        onClick={() => {
+                                            setExpandedEmp(isOpen ? null : emp.id);
+                                            if (!isOpen) loadEmpHistory(emp.id);
+                                        }}
+                                        className="p-2 rounded-xl hover:bg-slate-100 text-slate-400 transition-colors flex-shrink-0"
+                                    >
+                                        {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
+                                    </button>
+                                </div>
+
+                                {/* progress bar */}
+                                <div className="px-5 pb-4">
+                                    <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
+                                        <div
+                                            className={`h-full rounded-full transition-all duration-700 ${pct >= 100 ? 'bg-emerald-500' : pct >= 60 ? 'bg-violet-500' : 'bg-amber-400'}`}
+                                            style={{ width: `${pct}%` }}
+                                        />
+                                    </div>
+                                    <div className="flex justify-between mt-1">
+                                        <p className="text-[10px] text-slate-400 font-medium">{pct.toFixed(1)}% of target</p>
+                                        {tg.rollover_amount > 0 && (
+                                            <p className="text-[10px] text-amber-500 font-semibold flex items-center gap-1">
+                                                <RefreshCw size={9} /> ₹{tg.rollover_amount.toLocaleString('en-IN')} rollover included
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* ── expanded detail ── */}
+                                {isOpen && (
+                                    <div className="border-t border-slate-100 p-5 space-y-5 bg-slate-50/50">
+                                        {/* today's report metrics */}
+                                        <div>
+                                            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Today's Activity</h4>
+                                            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                                                {[
+                                                    { label: 'Calls', val: today?.daily_calls,          color: 'sky',     icon: Phone },
+                                                    { label: 'Connected',val: today?.connected_calls,   color: 'indigo',  icon: PhoneCall },
+                                                    { label: 'Prospects', val: today?.prospects,        color: 'violet',  icon: Users },
+                                                    { label: 'Exp. Conv.',val: today?.expected_conversions, color: 'emerald', icon: TrendingUp },
+                                                    { label: 'Value',    val: today?.conversion_value != null ? `₹${(today.conversion_value).toLocaleString('en-IN')}` : '-', color: 'rose', icon: IndianRupee },
+                                                ].map(({ label, val, color, icon: Icon }) => {
+                                                    const colMap = {
+                                                        sky:     'bg-sky-50 border-sky-100 text-sky-700',
+                                                        indigo:  'bg-indigo-50 border-indigo-100 text-indigo-700',
+                                                        violet:  'bg-violet-50 border-violet-100 text-violet-700',
+                                                        emerald: 'bg-emerald-50 border-emerald-100 text-emerald-700',
+                                                        rose:    'bg-rose-50 border-rose-100 text-rose-700',
+                                                    };
+                                                    return (
+                                                        <div key={label} className={`p-3 rounded-xl border ${colMap[color]} text-center`}>
+                                                            <Icon size={14} className="mx-auto mb-1 opacity-60" />
+                                                            <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">{label}</p>
+                                                            <p className="text-lg font-black">{val ?? '—'}</p>
+                                                        </div>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        {/* month totals */}
+                                        <div>
+                                            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Month Totals ({format(new Date(), 'MMMM')})</h4>
+                                            <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                                                {[
+                                                    { label: 'Days Reported', val: mt.days || 0 },
+                                                    { label: 'Total Calls',   val: mt.daily_calls || 0 },
+                                                    { label: 'Connected',     val: mt.connected_calls || 0 },
+                                                    { label: 'Prospects',     val: mt.prospects || 0 },
+                                                    { label: 'Exp. Conv.',    val: mt.expected_conversions || 0 },
+                                                    { label: 'Total Value',   val: `₹${(mt.conversion_value || 0).toLocaleString('en-IN')}` },
+                                                ].map(({ label, val }) => (
+                                                    <div key={label} className="bg-white p-3 rounded-xl border border-slate-100 text-center">
+                                                        <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+                                                        <p className="text-base font-black text-slate-700 mt-0.5">{val}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* daily breakdown table */}
+                                        <div>
+                                            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Daily Breakdown</h4>
+                                            {!empHistory[emp.id] ? (
+                                                <div className="flex items-center justify-center py-6">
+                                                    <Loader2 size={20} className="animate-spin text-violet-400" />
+                                                </div>
+                                            ) : empHistory[emp.id].length === 0 ? (
+                                                <p className="text-slate-400 text-sm text-center py-4">No reports submitted this month.</p>
+                                            ) : (
+                                                <div className="overflow-x-auto rounded-xl border border-slate-100">
+                                                    <table className="w-full text-left text-sm">
+                                                        <thead>
+                                                            <tr className="bg-slate-100 text-[10px] text-slate-500 uppercase tracking-wider font-bold">
+                                                                <th className="px-4 py-2.5">Date</th>
+                                                                <th className="px-4 py-2.5">Calls</th>
+                                                                <th className="px-4 py-2.5">Connected</th>
+                                                                <th className="px-4 py-2.5">Prospects</th>
+                                                                <th className="px-4 py-2.5">Exp. Conv.</th>
+                                                                <th className="px-4 py-2.5">Value (₹)</th>
+                                                                <th className="px-4 py-2.5">Status</th>
+                                                                <th className="px-4 py-2.5">Action</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody className="divide-y divide-slate-50 bg-white">
+                                                            {empHistory[emp.id].map(r => (
+                                                                <tr key={r.id} className="hover:bg-violet-50/30 transition-colors">
+                                                                    <td className="px-4 py-3 font-bold text-slate-700">{format(new Date(r.date), 'dd MMM')}</td>
+                                                                    <td className="px-4 py-3 text-sky-600 font-semibold">{r.daily_calls ?? '—'}</td>
+                                                                    <td className="px-4 py-3 text-indigo-600 font-semibold">{r.connected_calls ?? '—'}</td>
+                                                                    <td className="px-4 py-3 text-violet-600 font-semibold">{r.prospects ?? '—'}</td>
+                                                                    <td className="px-4 py-3 text-emerald-600 font-semibold">{r.expected_conversions ?? '—'}</td>
+                                                                    <td className="px-4 py-3 text-rose-600 font-bold">₹{(r.conversion_value || 0).toLocaleString('en-IN')}</td>
+                                                                    <td className="px-4 py-3 font-bold text-xs">
+                                                                        {r.status === 'Approved' ? (
+                                                                            <span className="text-emerald-600 flex items-center gap-1"><Check size={12}/> Approved</span>
+                                                                        ) : (
+                                                                            <span className="text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-100 flex items-center gap-1 w-max"><AlertCircle size={10}/> Pending</span>
+                                                                        )}
+                                                                    </td>
+                                                                    <td className="px-4 py-3">
+                                                                        {r.status !== 'Approved' && (
+                                                                            <button 
+                                                                                onClick={() => approveReport(r.id, emp.id)} 
+                                                                                className="bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 px-2 py-1 rounded text-xs font-bold transition-colors flex items-center gap-1"
+                                                                            >
+                                                                                <Check size={12}/> Approve
+                                                                            </button>
+                                                                        )}
+                                                                    </td>
+                                                                </tr>
+                                                            ))}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
+                </div>
+            )}
+        </div>
+    );
+};
+
+export default SalesAdminDashboard;
