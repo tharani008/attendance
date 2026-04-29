@@ -2,9 +2,9 @@
 import React, { useEffect, useState } from 'react';
 import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, setDoc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
-import { format } from 'date-fns';
+import { format, startOfMonth, endOfMonth } from 'date-fns';
 import AttendanceCalendar from '../components/AttendanceCalendar';
-import { Plus, Edit, Trash2, Calendar as CalendarIcon, XCircle } from 'lucide-react';
+import { Plus, Edit, Trash2, Calendar as CalendarIcon, XCircle, CheckCircle2 } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useAuth } from '../lib/auth';
 
@@ -24,6 +24,7 @@ const Employees = () => {
         monthly_target: ''
     });
     const [editingId, setEditingId] = useState(null);
+    const [presentDaysMap, setPresentDaysMap] = useState({});
 
     useEffect(() => { fetchEmployees(); }, []);
 
@@ -41,7 +42,33 @@ const Employees = () => {
             }
             constraints.push(orderBy('name'));
             const empSnap = await getDocs(query(collection(db, 'employees'), ...constraints));
-            setEmployees(empSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+            const empList = empSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            setEmployees(empList);
+
+            // Fetch logs for the current month to calculate 'Days Present'
+            const start = startOfMonth(new Date());
+            const end = endOfMonth(new Date());
+            const logSnap = await getDocs(query(
+                collection(db, 'attendance_logs'),
+                where('timestamp', '>=', start.toISOString()),
+                where('timestamp', '<=', end.toISOString())
+            ));
+
+            const counts = {};
+            logSnap.docs.forEach(doc => {
+                const log = doc.data();
+                const dateStr = log.timestamp.split('T')[0];
+                const userId = String(log.device_user_id);
+                if (!counts[userId]) counts[userId] = new Set();
+                counts[userId].add(dateStr);
+            });
+
+            const processedCounts = {};
+            Object.entries(counts).forEach(([id, dates]) => {
+                processedCounts[id] = dates.size;
+            });
+            setPresentDaysMap(processedCounts);
+
         } catch (error) {
             console.error('Error fetching employees:', error);
         } finally {
@@ -190,8 +217,7 @@ const Employees = () => {
                                 <th className="p-4 font-semibold text-sky-900 text-sm">Device ID</th>
                                 <th className="p-4 font-semibold text-sky-900 text-sm">RFID</th>
                                 <th className="p-4 font-semibold text-sky-900 text-sm">Branch</th>
-                                <th className="p-4 font-semibold text-sky-900 text-sm">Department</th>
-                                <th className="p-4 font-semibold text-sky-900 text-sm">Role</th>
+                                <th className="p-4 font-semibold text-sky-900 text-sm">Attendance (Month)</th>
                                 <th className="p-4 font-semibold text-sky-900 text-sm px-8 text-right">Actions</th>
                             </tr>
                         </thead>
@@ -226,18 +252,17 @@ const Employees = () => {
                                         </td>
                                         <td className="p-4"><span className="text-sm text-slate-600">{branches[emp.branch_id] || '-'}</span></td>
                                         <td className="p-4">
-                                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-sky-50 text-sky-700 border border-sky-100">
-                                                {emp.department || 'N/A'}
-                                            </span>
-                                        </td>
-                                        <td className="p-4">
-                                            <span className={cn("inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border",
-                                                emp.role === 'admin' ? "bg-red-50 text-red-700 border-red-100" :
-                                                    emp.role === 'manager' || emp.role === 'branch_admin' ? "bg-purple-50 text-purple-700 border-purple-100" :
-                                                        "bg-slate-50 text-slate-600 border-slate-100"
-                                            )}>
-                                                {emp.role === 'admin' ? 'Admin' : emp.role === 'branch_admin' ? 'Branch Admin' : emp.role === 'manager' ? 'Manager' : 'Employee'}
-                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <div className={cn(
+                                                    "px-3 py-1 rounded-full text-xs font-bold flex items-center gap-1.5",
+                                                    (presentDaysMap[String(emp.device_user_id)] || 0) > 0 
+                                                        ? "bg-emerald-50 text-emerald-700 border border-emerald-100" 
+                                                        : "bg-slate-50 text-slate-400 border border-slate-100"
+                                                )}>
+                                                    <CheckCircle2 size={12} />
+                                                    {presentDaysMap[String(emp.device_user_id)] || 0} Days Present
+                                                </div>
+                                            </div>
                                         </td>
                                         <td className="p-4 px-8 text-right">
                                             <div className="flex space-x-2 justify-end">
