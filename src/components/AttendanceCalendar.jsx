@@ -25,11 +25,10 @@ const AttendanceCalendar = ({ employee }) => {
         const start = startOfMonth(date);
         const end = endOfMonth(date);
 
-        // Fetch Attendance (filter month in memory to avoid index requirements)
-        const logsSnap = await getDocs(query(
-            collection(db, 'attendance_logs'),
-            where('device_user_id', '==', emp.device_user_id)
-        ));
+        // Fetch Attendance (handle both string and number IDs for compatibility)
+        const devId = emp.device_user_id;
+        const qConstraints = [where('device_user_id', 'in', [Number(devId), String(devId)])];
+        const logsSnap = await getDocs(query(collection(db, 'attendance_logs'), ...qConstraints));
 
         const logs = logsSnap.docs
             .map(d => d.data())

@@ -1,5 +1,6 @@
 
 import React, { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { collection, query, where, getDocs, addDoc, updateDoc, deleteDoc, doc, orderBy, setDoc, getDoc } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { format, startOfMonth, endOfMonth } from 'date-fns';
@@ -9,6 +10,7 @@ import { cn } from '../lib/utils';
 import { useAuth } from '../lib/auth';
 
 const Employees = () => {
+    const navigate = useNavigate();
     const { role: currentUserRole, branchId: currentUserBranchId } = useAuth();
     const isReadOnly = currentUserRole === 'manager'; // Manager has read-only access
     const [employees, setEmployees] = useState([]);
@@ -266,7 +268,7 @@ const Employees = () => {
                                         </td>
                                         <td className="p-4 px-8 text-right">
                                             <div className="flex space-x-2 justify-end">
-                                                <button onClick={() => navigate(`/admin/employees/${emp.id}/dashboard`, { state: { employee: emp } })} className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors" title="View Dashboard">
+                                                <button onClick={() => handleViewCalendar(emp)} className="p-1.5 text-slate-400 hover:text-sky-600 hover:bg-sky-50 rounded-lg transition-colors" title="View Calendar">
                                                     <CalendarIcon size={18} />
                                                 </button>
                                                 {!isReadOnly && (
