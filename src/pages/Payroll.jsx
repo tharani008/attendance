@@ -146,7 +146,7 @@ const Payroll = () => {
                         <div className="text-2xl font-bold text-slate-800">₹{employees.reduce((sum, e) => sum + e.baseSalary, 0).toLocaleString()}</div>
                     </div>
                     <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm border-l-4 border-l-red-500">
-                        <div className="text-slate-500 text-xs font-medium uppercase mb-1">Total Deductions (LOP/Late)</div>
+                        <div className="text-slate-500 text-xs font-medium uppercase mb-1">Total Deductions (LOP)</div>
                         <div className="text-2xl font-bold text-red-600">-₹{Math.round(employees.reduce((sum, e) => {
                             const lopRate = e.salary_type === 'Monthly' ? (e.baseSalary / e.totalDaysInMonth) : 0;
                             const lopDeduction = e.chargeableLeaves * lopRate;

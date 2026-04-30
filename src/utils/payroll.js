@@ -165,9 +165,9 @@ export const calculateEmployeePayroll = (emp, logs, allHolidays, selectedMonth) 
     }
 
     const hourlyRate = dailyRate / 8;
-    const shortfallDeduction = (totalShortfallMinutes / 60) * hourlyRate;
-    const lunchPenaltyDeduction = (totalLunchPenaltyMinutes / 60) * hourlyRate;
-    const totalDeduction = shortfallDeduction; // shortfallDeduction ALREADY includes lunchPenaltyMin in totalShortfallMinutes
+    const shortfallDeduction = 0; // Set to 0 to disable Late/Early deductions as requested
+    const lunchPenaltyDeduction = 0; // Set to 0 to disable Lunch penalty deductions as requested
+    const totalDeduction = 0; 
 
     finalSalary = Math.max(0, (finalSalary - totalDeduction) + totalIncentiveAmount);
 
