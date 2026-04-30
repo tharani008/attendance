@@ -1,10 +1,10 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, LogOut, ClipboardList, Calendar, BarChart, BarChart2, DollarSign, Clock, Monitor, MapPin, TrendingUp } from 'lucide-react';
+import { LayoutDashboard, Users, LogOut, ClipboardList, Calendar, BarChart, BarChart2, DollarSign, Clock, Monitor, MapPin, TrendingUp, Menu, X, Code, Settings } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useAuth } from '../lib/auth';
 
-const Sidebar = ({ role = 'admin' }) => {
+const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
     const { logout, user, department } = useAuth();
     const isAdminView = role === 'admin' || role === 'manager' || role === 'branch_admin';
     const isSalesMarketing = ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(department);
@@ -35,73 +35,97 @@ const Sidebar = ({ role = 'admin' }) => {
         ...(isMechanical ? [{ path: '/employee/mechanical-report', icon: Settings, label: 'Mechanical Report' }] : []),
     ];
 
+    const closeSidebarOnMobile = () => {
+        if (window.innerWidth < 1024) {
+            setIsOpen(false);
+        }
+    };
+
     return (
-        <div className="flex font-sans flex-col h-screen w-72 bg-white text-slate-800 fixed left-0 top-0 shadow-xl z-50 border-r border-sky-100">
-            {/* Logo Section */}
-            <div className="p-8 border-b border-sky-50 flex items-center space-x-3">
-                <img src="/logo.png" alt="Logo" className="h-10 w-10 object-contain rounded-xl" />
-                <div>
-                    <h1 className="text-xl font-bold tracking-tight text-sky-900">Lasak Tracker</h1>
-                    <p className="text-xs text-sky-500 font-bold tracking-[0.2em] uppercase">
-                        {isAdminView ? (role === 'admin' ? 'Admin Portal' : role === 'branch_admin' ? 'Branch Portal' : 'Manager Portal') : 'Employee Portal'}
-                    </p>
+        <>
+            {/* Backdrop for mobile */}
+            <div
+                className={cn(
+                    "fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[45] lg:hidden transition-opacity duration-300",
+                    isOpen ? "opacity-100" : "opacity-0 pointer-events-none"
+                )}
+                onClick={() => setIsOpen(false)}
+            />
+
+            <div className={cn(
+                "flex font-sans flex-col h-screen w-72 bg-white text-slate-800 fixed left-0 top-0 shadow-xl z-50 border-r border-sky-100 transition-transform duration-300 lg:translate-x-0",
+                isOpen ? "translate-x-0" : "-translate-x-full"
+            )}>
+                {/* Logo Section */}
+                <div className="p-8 border-b border-sky-50 flex items-center space-x-3">
+                    <img src="/logo.png" alt="Logo" className="h-10 w-10 object-contain rounded-xl" />
+                    <div>
+                        <h1 className="text-xl font-bold tracking-tight text-sky-900">Lasak Tracker</h1>
+                        <p className="text-xs text-sky-500 font-bold tracking-[0.2em] uppercase">
+                            {isAdminView ? (role === 'admin' ? 'Admin Portal' : role === 'branch_admin' ? 'Branch Portal' : 'Manager Portal') : 'Employee Portal'}
+                        </p>
+                    </div>
+                </div>
+
+                {/* Navigation Links */}
+                <nav className="flex-1 p-4 space-y-2 overflow-y-auto mt-4">
+                    {user?.email && (
+                        <div className="px-4 mb-6 py-2 bg-sky-50/50 rounded-xl border border-sky-100/50">
+                            <p className="text-[10px] font-bold text-sky-600 uppercase tracking-widest mb-1 opacity-70">Logged in as</p>
+                            <p className="text-xs font-semibold text-slate-600 truncate" title={user.email}>{user.email}</p>
+                        </div>
+                    )}
+                    <p className="px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Menu</p>
+                    {links.map((link) => {
+                        const Icon = link.icon;
+                        return (
+                            <NavLink
+                                key={link.path}
+                                to={link.path}
+                                onClick={closeSidebarOnMobile}
+                                className={({ isActive }) =>
+                                    cn(
+                                        "flex items-center space-x-3 px-4 py-3.5 rounded-xl transition-all duration-200 group relative overflow-hidden",
+                                        isActive
+                                            ? "bg-sky-50 text-sky-700 shadow-sm translate-x-1 font-semibold"
+                                            : "text-slate-500 hover:bg-sky-50/50 hover:text-sky-600 hover:translate-x-1"
+                                    )
+                                }
+                            >
+                                {({ isActive }) => (
+                                    <>
+                                        <Icon size={20} className={cn(
+                                            "transition-colors",
+                                            isActive ? "text-sky-600" : "text-slate-400 group-hover:text-sky-500"
+                                        )} />
+                                        <span className="tracking-wide">{link.label}</span>
+                                        {isActive && (
+                                            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-sky-500 rounded-l-full" />
+                                        )}
+                                    </>
+                                )}
+                            </NavLink>
+                        );
+                    })}
+                </nav>
+
+                {/* User/Logout Section */}
+                <div className="p-6 border-t border-sky-50 bg-sky-50/30">
+                    <button
+                        onClick={() => {
+                            closeSidebarOnMobile();
+                            logout();
+                        }}
+                        className="flex items-center space-x-3 text-slate-500 hover:text-red-500 hover:bg-white transition-all w-full px-4 py-3 rounded-xl group shadow-sm hover:shadow-md border border-transparent hover:border-red-100"
+                    >
+                        <div className="p-2 bg-white rounded-lg group-hover:bg-red-50 text-slate-400 group-hover:text-red-500 transition-colors shadow-sm">
+                            <LogOut size={18} />
+                        </div>
+                        <span className="font-medium group-hover:translate-x-1 transition-transform">Sign Out</span>
+                    </button>
                 </div>
             </div>
-
-            {/* Navigation Links */}
-            <nav className="flex-1 p-4 space-y-2 overflow-y-auto mt-4">
-                {user?.email && (
-                    <div className="px-4 mb-6 py-2 bg-sky-50/50 rounded-xl border border-sky-100/50">
-                        <p className="text-[10px] font-bold text-sky-600 uppercase tracking-widest mb-1 opacity-70">Logged in as</p>
-                        <p className="text-xs font-semibold text-slate-600 truncate" title={user.email}>{user.email}</p>
-                    </div>
-                )}
-                <p className="px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">Menu</p>
-                {links.map((link) => {
-                    const Icon = link.icon;
-                    return (
-                        <NavLink
-                            key={link.path}
-                            to={link.path}
-                            className={({ isActive }) =>
-                                cn(
-                                    "flex items-center space-x-3 px-4 py-3.5 rounded-xl transition-all duration-200 group relative overflow-hidden",
-                                    isActive
-                                        ? "bg-sky-50 text-sky-700 shadow-sm translate-x-1 font-semibold"
-                                        : "text-slate-500 hover:bg-sky-50/50 hover:text-sky-600 hover:translate-x-1"
-                                )
-                            }
-                        >
-                            {({ isActive }) => (
-                                <>
-                                    <Icon size={20} className={cn(
-                                        "transition-colors",
-                                        isActive ? "text-sky-600" : "text-slate-400 group-hover:text-sky-500"
-                                    )} />
-                                    <span className="tracking-wide">{link.label}</span>
-                                    {isActive && (
-                                        <div className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-8 bg-sky-500 rounded-l-full" />
-                                    )}
-                                </>
-                            )}
-                        </NavLink>
-                    );
-                })}
-            </nav>
-
-            {/* User/Logout Section */}
-            <div className="p-6 border-t border-sky-50 bg-sky-50/30">
-                <button
-                    onClick={logout}
-                    className="flex items-center space-x-3 text-slate-500 hover:text-red-500 hover:bg-white transition-all w-full px-4 py-3 rounded-xl group shadow-sm hover:shadow-md border border-transparent hover:border-red-100"
-                >
-                    <div className="p-2 bg-white rounded-lg group-hover:bg-red-50 text-slate-400 group-hover:text-red-500 transition-colors shadow-sm">
-                        <LogOut size={18} />
-                    </div>
-                    <span className="font-medium group-hover:translate-x-1 transition-transform">Sign Out</span>
-                </button>
-            </div>
-        </div>
+        </>
     );
 };
 

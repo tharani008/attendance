@@ -196,13 +196,13 @@ const Employees = () => {
 
     return (
         <div>
-            <div className="flex justify-between items-center mb-6">
-                <h1 className="text-3xl font-bold text-slate-800">Employees</h1>
-                <div className="flex space-x-3">
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+                <h1 className="text-2xl md:text-3xl font-bold text-slate-800">Employees</h1>
+                <div className="flex w-full sm:w-auto space-x-3">
                     {!isReadOnly && (
                         <button
                             onClick={() => { setEditingId(null); setFormData({ name: '', email: '', device_user_id: null, department: '', salary: '', salary_type: 'Monthly', allowed_leaves: '', shift_start: '10:00:00', shift_end: '18:00:00', rfid: '', role: 'employee', branch_id: '' }); setIsModalOpen(true); }}
-                            className="flex items-center space-x-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg transition-colors shadow-sm"
+                            className="flex-1 sm:flex-none flex items-center justify-center space-x-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2.5 rounded-xl transition-all shadow-sm active:scale-95"
                         >
                             <Plus size={20} /><span>Add Employee</span>
                         </button>
