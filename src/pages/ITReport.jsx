@@ -10,6 +10,13 @@ import {
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
+const IT_COURSES = [
+    'C', 'C++', 'C#', 'CORE JAVA', 'CORE PYTHON', 'PYTHON DJANGO', 
+    'WEB DEVELOPMENT', 'DATA Analytics', 'FULL STACK', 
+    'ANGULAR JS', 'REACT JS', 'CYBER SECURITY', 'AWS', 'UI/UX', 
+    'Software testing', 'Other'
+];
+
 const ITReport = () => {
     const { user, department } = useAuth();
     const [loading, setLoading] = useState(true);
@@ -20,6 +27,9 @@ const ITReport = () => {
     const [history, setHistory] = useState([]);
     const [todayReport, setTodayReport] = useState(null);
  
+    const [currentReportId, setCurrentReportId] = useState(null);
+    const [todaySubmissions, setTodaySubmissions] = useState([]);
+    
     const [form, setForm] = useState({
         course_name: '',
         total_students: 0,
@@ -39,36 +49,45 @@ const ITReport = () => {
     useEffect(() => {
         if (user?.uid) loadData();
     }, [user]);
+
+    const resetForm = () => {
+        setCurrentReportId(null);
+        setForm({
+            course_name: '',
+            total_students: 0,
+            attended_students: 0,
+            scheduled_classes: 0,
+            completed_classes: 0,
+            edu_hours: 0,
+            lasak_tech_work: '',
+            lasak_tech_hours: 0,
+            productivity_score: 5,
+            task_status: 'In Progress'
+        });
+        setSaved(false);
+    };
  
     const loadData = async () => {
         setLoading(true);
         try {
-            const reportId = `${user.uid}_${TODAY}`;
-            const docSnap = await getDoc(doc(db, 'it_daily_reports', reportId));
-            if (docSnap.exists()) {
-                const data = docSnap.data();
-                setTodayReport(data);
-                setForm({
-                    course_name: data.course_name || '',
-                    total_students: data.total_students || 0,
-                    attended_students: data.attended_students || 0,
-                    scheduled_classes: data.scheduled_classes || 0,
-                    completed_classes: data.completed_classes || 0,
-                    edu_hours: data.edu_hours || 0,
-                    lasak_tech_work: data.lasak_tech_work || '',
-                    lasak_tech_hours: data.lasak_tech_hours || 0,
-                    productivity_score: data.productivity_score || 5,
-                    task_status: data.task_status || 'In Progress'
-                });
-            }
- 
-            const q = query(
+            // Fetch all submissions for today
+            const qToday = query(
+                collection(db, 'it_daily_reports'),
+                where('employee_id', '==', user.uid),
+                where('date', '==', TODAY)
+            );
+            const todaySnap = await getDocs(qToday);
+            const todayList = todaySnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            setTodaySubmissions(todayList);
+
+            // Fetch history
+            const qHist = query(
                 collection(db, 'it_daily_reports'),
                 where('employee_id', '==', user.uid),
                 orderBy('date', 'desc'),
-                limit(7)
+                limit(10)
             );
-            const histSnap = await getDocs(q);
+            const histSnap = await getDocs(qHist);
             setHistory(histSnap.docs.map(d => ({ id: d.id, ...d.data() })));
         } catch (e) {
             console.error('IT Report Load Error:', e);
@@ -77,16 +96,43 @@ const ITReport = () => {
             setLoading(false);
         }
     };
+
+    const editReport = (report) => {
+        setCurrentReportId(report.id);
+        setForm({
+            course_name: report.course_name || '',
+            total_students: report.total_students || 0,
+            attended_students: report.attended_students || 0,
+            scheduled_classes: report.scheduled_classes || 0,
+            completed_classes: report.completed_classes || 0,
+            edu_hours: report.edu_hours || 0,
+            lasak_tech_work: report.lasak_tech_work || '',
+            lasak_tech_hours: report.lasak_tech_hours || 0,
+            productivity_score: report.productivity_score || 5,
+            task_status: report.task_status || 'In Progress'
+        });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
  
     const handleSave = async (e) => {
         e.preventDefault();
+        if (!form.course_name) {
+            alert('Please select a course');
+            return;
+        }
         setSaving(true);
         try {
-            const reportId = `${user.uid}_${TODAY}`;
+            // Use existing ID if editing, otherwise generate a unique one
+            const reportRef = currentReportId 
+                ? doc(db, 'it_daily_reports', currentReportId)
+                : doc(collection(db, 'it_daily_reports'));
+
             const reportData = {
                 ...form,
                 employee_id: user.uid,
-                employee_name: user.displayName || user.email,
+                employee_name: user.displayName || user.email.split('@')[0],
+                employee_email: user.email,
+                employee_role: user.role || 'employee',
                 date: TODAY,
                 month: THIS_MONTH,
                 department: 'IT',
@@ -94,9 +140,10 @@ const ITReport = () => {
                 updated_at: new Date().toISOString()
             };
  
-            await setDoc(doc(db, 'it_daily_reports', reportId), reportData, { merge: true });
+            await setDoc(reportRef, reportData, { merge: true });
             setSaved(true);
             setTimeout(() => setSaved(false), 3000);
+            resetForm();
             loadData();
         } catch (e) {
             setError('Failed to save report.');
@@ -123,34 +170,98 @@ const ITReport = () => {
                     <h1 className="text-3xl font-black text-slate-900 tracking-tight">Productivity Tracker</h1>
                     <p className="text-slate-500 font-medium">{format(new Date(), 'EEEE, dd MMMM yyyy')}</p>
                 </div>
-                {todayReport?.status === 'Approved' && (
-                    <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-100 font-bold text-xs">
-                        <CheckCircle2 size={16} /> APPROVED
-                    </div>
-                )}
             </div>
- 
+
+            {/* Today's Submissions List */}
+            {todaySubmissions.length > 0 && (
+                <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
+                    <div className="flex items-center justify-between mb-4">
+                        <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider flex items-center gap-2">
+                            <CheckCircle2 className="text-emerald-500" size={18} />
+                            Today's Submissions ({todaySubmissions.length})
+                        </h3>
+                        {!currentReportId && (
+                            <span className="text-[10px] font-bold text-sky-600 bg-sky-50 px-2 py-1 rounded-full animate-pulse">
+                                NEW SUBMISSION MODE
+                            </span>
+                        )}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        {todaySubmissions.map(sub => (
+                            <div 
+                                key={sub.id} 
+                                onClick={() => editReport(sub)}
+                                className={cn(
+                                    "p-4 rounded-2xl border transition-all cursor-pointer group",
+                                    currentReportId === sub.id 
+                                        ? "bg-sky-50 border-sky-200 ring-2 ring-sky-500/20" 
+                                        : "bg-slate-50 border-slate-100 hover:border-sky-200 hover:bg-white"
+                                )}
+                            >
+                                <div className="flex justify-between items-start mb-2">
+                                    <p className="font-bold text-slate-800 text-sm group-hover:text-sky-600">{sub.course_name}</p>
+                                    <div className={cn(
+                                        "px-2 py-0.5 rounded text-[8px] font-black uppercase",
+                                        sub.status === 'Approved' ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"
+                                    )}>
+                                        {sub.status}
+                                    </div>
+                                </div>
+                                <div className="flex gap-3 text-[10px] font-bold text-slate-400">
+                                    <span>{sub.attended_students}/{sub.total_students} Students</span>
+                                    <span>•</span>
+                                    <span>{sub.edu_hours}h</span>
+                                </div>
+                            </div>
+                        ))}
+                        <button 
+                            onClick={resetForm}
+                            className="p-4 rounded-2xl border border-dashed border-slate-200 flex flex-col items-center justify-center gap-1 text-slate-400 hover:border-sky-300 hover:text-sky-500 transition-all"
+                        >
+                            <Plus size={20} />
+                            <span className="text-[10px] font-bold uppercase">Add Another Course</span>
+                        </button>
+                    </div>
+                </div>
+            )}
+
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <form onSubmit={handleSave} className="lg:col-span-2 space-y-6">
                     <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-8">
                         
                         {/* EDU SECTION */}
                         <section className="space-y-4">
-                            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                                <BookOpen className="text-violet-500" size={18} />
-                                <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Education Department Work</h3>
+                            <div className="flex items-center justify-between pb-2 border-b border-slate-100">
+                                <div className="flex items-center gap-2">
+                                    <BookOpen className="text-violet-500" size={18} />
+                                    <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+                                        {currentReportId ? 'Edit Submission' : 'New Submission'}
+                                    </h3>
+                                </div>
+                                {currentReportId && (
+                                    <button 
+                                        type="button"
+                                        onClick={resetForm}
+                                        className="text-[10px] font-bold text-sky-600 hover:underline"
+                                    >
+                                        Cancel Edit
+                                    </button>
+                                )}
                             </div>
                             
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="md:col-span-2">
                                     <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Course / Batch Name</label>
-                                    <input 
-                                        type="text" 
+                                    <select 
                                         value={form.course_name}
                                         onChange={e => setForm({...form, course_name: e.target.value})}
-                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-sky-500 outline-none font-medium"
-                                        placeholder="e.g. Python Full Stack - Batch A"
-                                    />
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-sky-500 outline-none font-medium appearance-none"
+                                    >
+                                        <option value="">Select a Course</option>
+                                        {IT_COURSES.map(course => (
+                                            <option key={course} value={course}>{course}</option>
+                                        ))}
+                                    </select>
                                 </div>
                                 <div>
                                     <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Total Students</label>

@@ -38,12 +38,83 @@ const Reports = () => {
                 empSnap.docs.forEach(d => { const e = d.data(); empMap[e.device_user_id] = e.name; });
 
                 data = logs.map(l => ({
-                    Employee: empMap[l.device_user_id] || 'Unknown',
-                    Date: format(new Date(l.timestamp), 'yyyy-MM-dd'),
-                    Time: format(new Date(l.timestamp), 'HH:mm:ss'),
-                    Type: l.punch_type.replace('_', ' ').toUpperCase()
+                    employeeId: l.device_user_id,
+                    name: empMap[l.device_user_id] || 'Unknown',
+                    date: format(new Date(l.timestamp), 'yyyy-MM-dd'),
+                    time: new Date(l.timestamp),
+                    type: l.punch_type.toLowerCase()
                 }));
-                fileName = `attendance_report_${dateRange.start}_to_${dateRange.end}.csv`;
+
+                // Group by Employee + Date
+                const grouped = {};
+                data.forEach(log => {
+                    const key = `${log.employeeId}_${log.date}`;
+                    if (!grouped[key]) {
+                        grouped[key] = {
+                            Name: log.name,
+                            Date: log.date,
+                            'Check In': null,
+                            'Check Out': null,
+                            firstTime: null,
+                            lastTime: null
+                        };
+                    }
+                    
+                    const timeStr = format(log.time, 'HH:mm:ss');
+                    if (!grouped[key].firstTime || log.time < grouped[key].firstTime) {
+                        grouped[key].firstTime = log.time;
+                        grouped[key]['Check In'] = timeStr;
+                    }
+                    if (!grouped[key].lastTime || log.time > grouped[key].lastTime) {
+                        grouped[key].lastTime = log.time;
+                        grouped[key]['Check Out'] = timeStr;
+                    }
+                });
+
+                data = Object.values(grouped).map(row => {
+                    const diff = row.lastTime - row.firstTime;
+                    const hours = (diff / (1000 * 60 * 60)).toFixed(2);
+                    return {
+                        Employee: row.Name,
+                        Date: row.Date,
+                        'Check In': row['Check In'],
+                        'Check Out': row['Check Out'],
+                        'Total Hours': hours > 0 ? hours : '0.00'
+                    };
+                }).sort((a, b) => b.Date.localeCompare(a.Date) || a.Employee.localeCompare(b.Employee));
+
+                fileName = `attendance_summary_${dateRange.start}_to_${dateRange.end}.csv`;
+            } else if (reportType === 'productivity') {
+                // Fetch from all department collections
+                const collections = ['it_daily_reports', 'mechanical_daily_reports', 'civil_daily_reports'];
+                let allReports = [];
+
+                for (const colName of collections) {
+                    const q = query(
+                        collection(db, colName),
+                        where('date', '>=', dateRange.start),
+                        where('date', '<=', dateRange.end)
+                    );
+                    const snap = await getDocs(q);
+                    allReports = [...allReports, ...snap.docs.map(d => ({ ...d.data(), source: colName }))];
+                }
+
+                data = allReports.map(r => ({
+                    Date: r.date || '',
+                    Employee: r.employee_name || '',
+                    Department: r.department || '',
+                    Course: r.course_name || '',
+                    'Total Students': r.total_students || 0,
+                    'Attended Students': r.attended_students || 0,
+                    'Dept Hours': (r.edu_hours || r.mech_hours || r.civil_hours || 0),
+                    'Lasak Tech Hours': r.lasak_tech_hours || 0,
+                    'Total Hours': (r.edu_hours || r.mech_hours || r.civil_hours || 0) + (r.lasak_tech_hours || 0),
+                    'Daily Report / Tech Work': (r.lasak_tech_work || '').replace(/\n/g, ' '),
+                    Score: r.productivity_score || 0,
+                    Status: r.status || 'Pending'
+                })).sort((a, b) => b.Date.localeCompare(a.Date));
+                
+                fileName = `productivity_report_${dateRange.start}_to_${dateRange.end}.csv`;
             } else {
                 let constraints = [where('from_date', '>=', dateRange.start), where('from_date', '<=', dateRange.end)];
                 const leavesSnap = await getDocs(query(collection(db, 'leave_requests'), ...constraints));
@@ -103,12 +174,22 @@ const Reports = () => {
                         <div className="space-y-8">
                             <div>
                                 <label className="block text-sm font-semibold text-slate-700 mb-4 uppercase tracking-wider">Select Report Type</label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    {['attendance', 'leaves'].map(type => (
-                                        <button key={type} onClick={() => setReportType(type)} className={`group relative p-6 rounded-xl border-2 text-left transition-all duration-200 overflow-hidden ${reportType === type ? 'border-sky-500 bg-sky-50/50' : 'border-slate-100 bg-white hover:border-sky-200 hover:bg-sky-50'}`}>
-                                            <div className={`p-2 rounded-lg w-fit mb-4 transition-colors ${reportType === type ? 'bg-sky-500 text-white shadow-md' : 'bg-slate-100 text-slate-500 group-hover:bg-sky-100 group-hover:text-sky-600'}`}><FileText size={24} /></div>
-                                            <h4 className={`font-bold text-lg mb-1 ${reportType === type ? 'text-sky-900' : 'text-slate-700'}`}>{type === 'attendance' ? 'Attendance Report' : 'Leave Report'}</h4>
-                                            <p className="text-sm text-slate-500">{type === 'attendance' ? 'Daily punch-in/out logs and totals.' : 'Approved, pending, and rejected leaves.'}</p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {[
+                                        { id: 'attendance', label: 'Attendance Report', desc: 'Daily punch-in/out logs and totals.', icon: FileText, color: 'sky' },
+                                        { id: 'leaves', label: 'Leave Report', desc: 'Approved and pending leave requests.', icon: FileText, color: 'amber' },
+                                        { id: 'productivity', label: 'Productivity Report', desc: 'Educational and technical work summaries.', icon: Download, color: 'indigo' }
+                                    ].map(type => (
+                                        <button 
+                                            key={type.id} 
+                                            onClick={() => setReportType(type.id)} 
+                                            className={`group relative p-6 rounded-xl border-2 text-left transition-all duration-200 overflow-hidden ${reportType === type.id ? `border-${type.color}-500 bg-${type.color}-50/50` : 'border-slate-100 bg-white hover:border-slate-200'}`}
+                                        >
+                                            <div className={`p-2 rounded-lg w-fit mb-4 transition-colors ${reportType === type.id ? `bg-${type.color}-500 text-white shadow-md` : `bg-slate-100 text-slate-500 group-hover:bg-${type.color}-100 group-hover:text-${type.color}-600`}`}>
+                                                <type.icon size={24} />
+                                            </div>
+                                            <h4 className={`font-bold text-lg mb-1 ${reportType === type.id ? `text-${type.color}-900` : 'text-slate-700'}`}>{type.label}</h4>
+                                            <p className="text-sm text-slate-500">{type.desc}</p>
                                         </button>
                                     ))}
                                 </div>

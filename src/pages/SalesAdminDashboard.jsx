@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../lib/auth';
 import {
-    collection, query, where, getDocs, doc, getDoc, setDoc
+    collection, query, where, getDocs, doc, getDoc, setDoc, documentId
 } from 'firebase/firestore';
 import { db } from '../lib/firebase';
 import { format, subMonths } from 'date-fns';
@@ -106,7 +106,11 @@ const SalesAdminDashboard = () => {
     const loadAll = async () => {
         setLoading(true);
         try {
-            /* 1. fetch S&M employees */
+            /* 1. fetch all reports for this month first to identify active submitters */
+            const allReportsSnap = await getDocs(query(collection(db, 'sales_daily_reports'), where('month', '==', THIS_MONTH)));
+            const activeEmpIds = new Set(allReportsSnap.docs.map(d => d.data().employee_id));
+
+            /* 2. fetch S&M employees */
             let empQ = query(
                 collection(db, 'employees'),
                 where('department', 'in', ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'])
@@ -114,30 +118,26 @@ const SalesAdminDashboard = () => {
             if (role === 'branch_admin' && branchId) {
                 empQ = query(
                     collection(db, 'employees'),
-                    where('department', 'in', ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing']),
                     where('branch_id', '==', branchId)
                 );
             }
             const empSnap = await getDocs(empQ);
             let emps = empSnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-            /* 1b. fetch Admins/Superadmins to ensure their reports show up if they fill them */
-            try {
-                const adminSnap = await getDocs(query(
-                    collection(db, 'employees'), 
-                    where('role', 'in', ['admin', 'superadmin'])
-                ));
-                adminSnap.docs.forEach(d => {
-                    if (!emps.some(e => e.id === d.id)) {
+            /* 3. Add any active submitters who aren't in the list yet */
+            const missingIds = Array.from(activeEmpIds).filter(id => !emps.some(e => e.id === id));
+            if (missingIds.length > 0) {
+                // Fetch missing employees in chunks of 10 (Firestore limit for 'in' query)
+                for (let i = 0; i < missingIds.length; i += 10) {
+                    const chunk = missingIds.slice(i, i + 10);
+                    const missingSnap = await getDocs(query(collection(db, 'employees'), where(documentId(), 'in', chunk)));
+                    missingSnap.docs.forEach(d => {
                         emps.push({ id: d.id, ...d.data() });
-                    }
-                });
-            } catch (adminErr) {
-                console.warn('[SalesAdmin] Failed to fetch admins:', adminErr);
+                    });
+                }
             }
 
             setEmployees(emps);
-
             if (emps.length === 0) { setLoading(false); return; }
 
             /* 2. fetch this month's targets */

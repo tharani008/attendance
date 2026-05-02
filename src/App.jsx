@@ -23,8 +23,10 @@ const BranchDetail = lazy(() => import('./pages/BranchDetail'));
 const DeviceDetail = lazy(() => import('./pages/DeviceDetail'));
 const SalesReport = lazy(() => import('./pages/SalesReport'));
 const SalesAdminDashboard = lazy(() => import('./pages/SalesAdminDashboard'));
+const UnifiedProductivityReport = lazy(() => import('./pages/UnifiedProductivityReport'));
 const ITReport = lazy(() => import('./pages/ITReport'));
 const MechanicalReport = lazy(() => import('./pages/MechanicalReport'));
+const CivilReport = lazy(() => import('./pages/CivilReport'));
 const OperationsAdminDashboard = lazy(() => import('./pages/OperationsAdminDashboard'));
 
 // Loading fallback component
@@ -117,8 +119,9 @@ function App() {
                 <Route path="permissions" element={<Permissions />} />
                 <Route path="holidays" element={<EmployeeHolidays />} />
                 <Route path="sales-report" element={<SalesReport />} />
-                <Route path="it-report" element={<ITReport />} />
-                <Route path="mechanical-report" element={<MechanicalReport />} />
+                <Route path="it-report" element={<UnifiedProductivityReport />} />
+                <Route path="mechanical-report" element={<UnifiedProductivityReport />} />
+                <Route path="civil-report" element={<UnifiedProductivityReport />} />
                 <Route index element={<Navigate to="dashboard" replace />} />
               </Route>
 

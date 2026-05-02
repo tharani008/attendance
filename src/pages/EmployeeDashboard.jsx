@@ -9,6 +9,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import SalesReport from './SalesReport';
 import ITReport from './ITReport';
 import MechanicalReport from './MechanicalReport';
+import CivilReport from './CivilReport';
 
 const EmployeeDashboard = () => {
     const { user, role: currentUserRole } = useAuth();
@@ -25,6 +26,7 @@ const EmployeeDashboard = () => {
     const [leaves, setLeaves] = useState([]);
     const [stats, setStats] = useState({ present: 0, absent: 0, late: 0, holidays: 0, totalShortfall: 0 });
     const [payrollStats, setPayrollStats] = useState(null);
+    const [selectedReport, setSelectedReport] = useState(null);
     const navigate = useNavigate();
 
     const { id: paramId } = useParams();
@@ -38,6 +40,14 @@ const EmployeeDashboard = () => {
             if (docSnap.exists()) {
                 const emp = { id: docSnap.id, ...docSnap.data() };
                 setEmployee(emp);
+                // Initialize selected report based on department or specific emails
+                if (!selectedReport) {
+                    if (emp.department === 'IT') setSelectedReport('IT');
+                    else if (emp.department === 'Mechanical' || ['elavarasan.lasak@gmail.com', 'karthi.lasak@gmail.com'].includes(emp.email?.toLowerCase())) setSelectedReport('Mechanical');
+                    else if (emp.department === 'Civil') setSelectedReport('Civil');
+                    else if (['Sales', 'Marketing', 'Sales & Marketing'].includes(emp.department)) setSelectedReport('Sales');
+                    else setSelectedReport(null);
+                }
                 fetchMonthData(emp, currentDate).finally(() => setLoading(false));
             } else {
                 // If document doesn't exist, fall back to the one-time fetch logic for virtual profiles
@@ -657,28 +667,71 @@ const EmployeeDashboard = () => {
                 </div>
             </div>
 
-            {/* Reports Section (Sales, IT, Mechanical) */}
-            <div className="space-y-6">
-                {/* Sales & Marketing Report Section */}
-                {(['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(employee?.department) || isAdmin) && (
-                    <div className="mt-2">
-                        <SalesReport employeeId={targetUid} readOnly={!!(paramId && isAdmin)} />
+            {/* Daily Reporting Section */}
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden mb-10">
+                <div className="p-6 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                    <div>
+                        <h3 className="font-bold text-slate-800 flex items-center gap-2">
+                            <FileText size={18} className="text-sky-500" />
+                            Daily Activity Report
+                        </h3>
+                        <p className="text-xs text-slate-400 font-medium">Select a report type to submit your daily progress</p>
                     </div>
-                )}
+                    <div className="flex bg-white p-1 rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+                        {['IT', 'Mechanical', 'Civil', 'Sales'].map((type) => (
+                            <button
+                                key={type}
+                                onClick={() => setSelectedReport(type)}
+                                className={cn(
+                                    "px-4 py-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap",
+                                    selectedReport === type
+                                        ? "bg-sky-600 text-white shadow-md"
+                                        : "text-slate-500 hover:bg-slate-50"
+                                )}
+                            >
+                                {type}
+                            </button>
+                        ))}
+                    </div>
+                </div>
 
-                {/* IT Report Section */}
-                {(employee?.department === 'IT' || isAdmin) && (
-                    <div className="mt-2">
-                        <ITReport />
-                    </div>
-                )}
+                <div className="p-6">
+                    {/* Sales & Marketing Report Section */}
+                    {(selectedReport === 'Sales' || isAdmin) && (
+                        <div className="mt-2">
+                            <SalesReport employeeId={targetUid} readOnly={!!(paramId && isAdmin)} />
+                        </div>
+                    )}
 
-                {/* Mechanical Report Section */}
-                {(employee?.department === 'Mechanical' || isAdmin) && (
-                    <div className="mt-2">
-                        <MechanicalReport />
-                    </div>
-                )}
+                    {/* IT Report Section */}
+                    {(selectedReport === 'IT' || isAdmin) && (
+                        <div className="mt-2">
+                            <ITReport />
+                        </div>
+                    )}
+
+                    {/* Mechanical Report Section */}
+                    {(selectedReport === 'Mechanical' || isAdmin) && (
+                        <div className="mt-2">
+                            <MechanicalReport />
+                        </div>
+                    )}
+
+                    {/* Civil Report Section */}
+                    {(selectedReport === 'Civil' || isAdmin) && (
+                        <div className="mt-2">
+                            <CivilReport />
+                        </div>
+                    )}
+                    
+                    {/* Fallback for "Other Employees" if they haven't selected a specific report yet */}
+                    {!selectedReport && !isAdmin && (
+                        <div className="text-center py-10">
+                            <Info className="mx-auto text-slate-300 mb-2" size={32} />
+                            <p className="text-slate-500 font-medium">Please select a report type from the options above to begin.</p>
+                        </div>
+                    )}
+                </div>
             </div>
 
             {/* Admin Edit Modal */}

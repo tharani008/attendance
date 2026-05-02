@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, LogOut, ClipboardList, Calendar, BarChart, BarChart2, DollarSign, Clock, Monitor, MapPin, TrendingUp, Menu, X, Code, Settings } from 'lucide-react';
+import { LayoutDashboard, Users, LogOut, ClipboardList, Calendar, BarChart, BarChart2, DollarSign, Clock, Monitor, MapPin, TrendingUp, Menu, X, Code, Settings, Hammer, Compass, BookOpen } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useAuth } from '../lib/auth';
 
@@ -9,7 +9,8 @@ const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
     const isAdminView = role === 'superadmin' || role === 'admin' || role === 'manager' || role === 'branch_admin';
     const isSalesMarketing = ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(department);
     const isIT = ['IT', 'IT Department', 'Information Technology'].includes(department);
-    const isMechanical = ['Mechanical', 'Mechanical Department'].includes(department);
+    const isMechanical = ['Mechanical', 'Mechanical Department'].includes(department) || ['elavarasan.lasak@gmail.com', 'karthi.lasak@gmail.com'].includes(user?.email?.toLowerCase());
+    const isCivil = ['Civil', 'Civil Department'].includes(department);
 
     const links = isAdminView ? [
         { path: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
@@ -21,12 +22,10 @@ const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
         { path: '/admin/payroll', icon: DollarSign, label: 'Payroll' },
         { path: '/admin/reports', icon: BarChart, label: 'Reports' },
         ...(role === 'admin' || role === 'superadmin' || isSalesMarketing ? [{ path: '/admin/sales', icon: TrendingUp, label: 'Sales & Marketing' }] : []),
-        ...(role === 'admin' || role === 'superadmin' || isIT || isMechanical ? [{ path: '/admin/operations', icon: BarChart2, label: 'Operations Admin' }] : []),
+        ...(role === 'admin' || role === 'superadmin' || isIT || isMechanical || isCivil ? [{ path: '/admin/operations', icon: BarChart2, label: 'Team Productivity' }] : []),
         
-        // Add Employee Report links for Admins who are also workers
-        ...(isSalesMarketing ? [{ path: '/employee/sales-report', icon: TrendingUp, label: 'My Sales Report' }] : []),
-        ...(isIT ? [{ path: '/employee/it-report', icon: Code, label: 'My IT Report' }] : []),
-        ...(isMechanical ? [{ path: '/employee/mechanical-report', icon: Settings, label: 'My Mechanical Report' }] : []),
+        // Individual Report for Admins
+        ...(role === 'admin' || role === 'superadmin' || isIT || isMechanical || isCivil ? [{ path: '/employee/it-report', icon: BookOpen, label: 'My Daily Progress' }] : []),
 
         { path: '/admin/branches', icon: MapPin, label: 'Branches' },
         { path: '/admin/devices', icon: Monitor, label: 'Devices' },
@@ -37,8 +36,11 @@ const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
         { path: '/employee/permissions', icon: Clock, label: 'My Permissions' },
         { path: '/employee/holidays', icon: Calendar, label: 'Holidays' },
         ...(isSalesMarketing ? [{ path: '/employee/sales-report', icon: TrendingUp, label: 'Sales Report' }] : []),
-        ...(isIT ? [{ path: '/employee/it-report', icon: Code, label: 'IT Report' }] : []),
-        ...(isMechanical ? [{ path: '/employee/mechanical-report', icon: Settings, label: 'Mechanical Report' }] : []),
+        
+        // Productivity Tracker (Consolidated)
+        { path: '/employee/it-report', icon: BookOpen, label: 'Daily Progress Report' },
+        
+        ...(!isSalesMarketing && !isIT && !isMechanical && !isCivil ? [{ path: '/employee/dashboard', icon: ClipboardList, label: 'Daily Reports' }] : []),
     ];
 
     const closeSidebarOnMobile = () => {
