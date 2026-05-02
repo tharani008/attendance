@@ -6,6 +6,7 @@ import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, getDay 
 import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, DollarSign, Clock, FileText, Plus, Info, XCircle } from 'lucide-react';
 import { calculateEmployeePayroll } from '../utils/payroll';
 import { useNavigate, useParams } from 'react-router-dom';
+import { cn } from '../lib/utils';
 import SalesReport from './SalesReport';
 import ITReport from './ITReport';
 import MechanicalReport from './MechanicalReport';
