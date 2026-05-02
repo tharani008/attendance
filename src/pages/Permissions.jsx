@@ -19,7 +19,7 @@ const Permissions = () => {
     });
 
     useEffect(() => {
-        if (user) { fetchPermissions(); if (role === 'admin') fetchEmployees(); }
+        if (user) { fetchPermissions(); if (role === 'admin' || role === 'superadmin') fetchEmployees(); }
     }, [user, role]);
 
     const fetchEmployees = async () => {
@@ -67,7 +67,7 @@ const Permissions = () => {
 
             // Enrichment: Fetch employees based on role to avoid 403s
             let empMap = {};
-            if (role === 'admin' || role === 'manager') {
+            if (role === 'admin' || role === 'manager' || role === 'superadmin') {
                 const empSnap = await getDocs(collection(db, 'employees'));
                 empSnap.docs.forEach(d => { empMap[d.id] = d.data(); });
             } else if (role === 'branch_admin' && branchId) {
@@ -95,7 +95,7 @@ const Permissions = () => {
         try {
             setIsSubmitting(true);
             let targetEmployeeId = formData.employee_id;
-            if (role !== 'admin') {
+            if (role !== 'admin' && role !== 'superadmin') {
                 targetEmployeeId = user.uid;
             } else if (!targetEmployeeId) {
                 throw new Error('Please select an employee.');
@@ -218,7 +218,7 @@ const Permissions = () => {
     return (
         <div>
             <div className="flex justify-between items-center mb-6">
-                <h1 className="text-3xl font-bold text-slate-800">{role === 'admin' ? 'Permission Requests' : 'My Permissions'}</h1>
+                <h1 className="text-3xl font-bold text-slate-800">{role === 'admin' || role === 'superadmin' ? 'Permission Requests' : 'My Permissions'}</h1>
                 {role === 'employee' && (
                     <button onClick={() => setIsModalOpen(true)} className="flex items-center space-x-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg transition-colors shadow-sm">
                         <Plus size={20} /><span>Apply Permission</span>
@@ -231,13 +231,13 @@ const Permissions = () => {
                     <table className="w-full text-left border-collapse">
                         <thead>
                             <tr className="bg-sky-50/50 border-b border-sky-100">
-                                {role === 'admin' && <th className="p-4 font-semibold text-sky-900 text-sm">Employee</th>}
+                                {(role === 'admin' || role === 'superadmin') && <th className="p-4 font-semibold text-sky-900 text-sm">Employee</th>}
                                 <th className="p-4 font-semibold text-sky-900 text-sm">Date</th>
                                 <th className="p-4 font-semibold text-sky-900 text-sm">Time Slot</th>
                                 <th className="p-4 font-semibold text-sky-900 text-sm">Duration</th>
                                 <th className="p-4 font-semibold text-sky-900 text-sm">Reason</th>
                                 <th className="p-4 font-semibold text-sky-900 text-sm">Status</th>
-                                {role === 'admin' && <th className="p-4 font-semibold text-sky-900 text-sm text-right">Actions</th>}
+                                {(role === 'admin' || role === 'superadmin') && <th className="p-4 font-semibold text-sky-900 text-sm text-right">Actions</th>}
                             </tr>
                         </thead>
                         <tbody>
@@ -245,7 +245,7 @@ const Permissions = () => {
                                 : permissions.length === 0 ? <tr><td colSpan="7" className="p-8 text-center text-slate-400 text-sm">No permission requests found.</td></tr>
                                     : permissions.map((p) => (
                                         <tr key={p.id} className="border-b border-sky-50/30 hover:bg-sky-50/50 transition-colors">
-                                            {role === 'admin' && <td className="p-4"><p className="font-medium text-slate-900 text-sm">{p.employees?.name}</p><p className="text-xs text-slate-400">{p.employees?.department}</p></td>}
+                                            {(role === 'admin' || role === 'superadmin') && <td className="p-4"><p className="font-medium text-slate-900 text-sm">{p.employees?.name}</p><p className="text-xs text-slate-400">{p.employees?.department}</p></td>}
                                             <td className="p-4 text-slate-600 text-sm font-medium">{format(new Date(p.date), 'MMM dd, yyyy')}</td>
                                             <td className="p-4 text-slate-500 text-sm">{p.start_time?.substring(0, 5)} - {p.end_time?.substring(0, 5)}</td>
                                             <td className="p-4 text-slate-500 text-sm">{calculateDuration(p.start_time || '00:00', p.end_time || '00:00')}</td>
@@ -258,7 +258,7 @@ const Permissions = () => {
                                                     <span className="capitalize">{p.status}</span>
                                                 </span>
                                             </td>
-                                            {role === 'admin' && <td className="p-4 text-right">{p.status === 'pending' && <div className="flex space-x-2 justify-end"><button onClick={() => handleAction(p.id, 'approved')} className="bg-sky-600 hover:bg-sky-700 text-white p-1.5 rounded-lg" title="Approve"><Check size={14} /></button><button onClick={() => handleAction(p.id, 'rejected')} className="bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-lg" title="Reject"><X size={14} /></button></div>}</td>}
+                                            {(role === 'admin' || role === 'superadmin') && <td className="p-4 text-right">{p.status === 'pending' && <div className="flex space-x-2 justify-end"><button onClick={() => handleAction(p.id, 'approved')} className="bg-sky-600 hover:bg-sky-700 text-white p-1.5 rounded-lg" title="Approve"><Check size={14} /></button><button onClick={() => handleAction(p.id, 'rejected')} className="bg-red-500 hover:bg-red-600 text-white p-1.5 rounded-lg" title="Reject"><X size={14} /></button></div>}</td>}
                                         </tr>
                                     ))}
                         </tbody>

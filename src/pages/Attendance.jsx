@@ -23,7 +23,7 @@ const Attendance = () => {
         time: format(new Date(), 'HH:mm:ss'), punch_type: 'check_in'
     });
 
-    const isAdminView = role === 'admin' || role === 'manager' || role === 'branch_admin';
+    const isAdminView = role === 'superadmin' || role === 'admin' || role === 'manager' || role === 'branch_admin';
     const isReadOnly = role === 'manager'; // Manager can only view, not edit
 
     useEffect(() => { if (user) fetchData(); }, [selectedDate, user]);

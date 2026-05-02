@@ -13,6 +13,7 @@ const Employees = () => {
     const navigate = useNavigate();
     const { role: currentUserRole, branchId: currentUserBranchId } = useAuth();
     const isReadOnly = currentUserRole === 'manager'; // Manager has read-only access
+    const isAdmin = currentUserRole === 'admin' || currentUserRole === 'superadmin' || currentUserRole === 'branch_admin';
     const [employees, setEmployees] = useState([]);
     const [branches, setBranches] = useState({});
     const [loading, setLoading] = useState(true);
@@ -332,6 +333,7 @@ const Employees = () => {
                                             <option value="manager">Manager (Read Attendance)</option>
                                             <option value="branch_admin">Branch Admin (Manage Branch)</option>
                                             <option value="admin">Admin (Full Access)</option>
+                                            <option value="superadmin">Superadmin (All Permissions)</option>
                                         </select>
                                     </div>
                                     <div>

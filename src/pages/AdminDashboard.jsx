@@ -82,7 +82,7 @@ const AdminDashboard = () => {
             <div className="flex flex-col md:flex-row md:justify-between md:items-end gap-4">
                 <div>
                     <h1 className="text-2xl md:text-3xl font-bold text-slate-900 tracking-tight">Dashboard Overview</h1>
-                    <p className="text-slate-500 mt-1 md:mt-2 text-sm md:base">Welcome back, {role === 'branch_admin' ? 'Branch Admin' : 'Admin'}. Here's what's happening today.</p>
+                    <p className="text-slate-500 mt-1 md:mt-2 text-sm md:base">Welcome back, {role === 'superadmin' ? 'Superadmin' : role === 'branch_admin' ? 'Branch Admin' : 'Admin'}. Here's what's happening today.</p>
                 </div>
                 <div className="flex items-center">
                     <span className="text-xs md:text-sm text-sky-700 font-medium bg-sky-50 px-3 md:px-4 py-1.5 md:py-2 rounded-full shadow-sm border border-sky-100 flex items-center">

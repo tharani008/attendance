@@ -10,7 +10,7 @@ import SalesReport from './SalesReport';
 
 const EmployeeDashboard = () => {
     const { user, role: currentUserRole } = useAuth();
-    const isAdmin = currentUserRole === 'admin' || currentUserRole === 'branch_admin';
+    const isAdmin = currentUserRole === 'superadmin' || currentUserRole === 'admin' || currentUserRole === 'branch_admin';
     const [currentDate, setCurrentDate] = useState(new Date());
     const [loading, setLoading] = useState(true);
     const [employee, setEmployee] = useState(null);

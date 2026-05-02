@@ -67,7 +67,7 @@ const AuthRedirector = () => {
 
   if (loading) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
   if (!user) return <Navigate to="/login" replace />;
-  if (role === 'admin' || role === 'branch_admin' || role === 'manager') return <Navigate to="/admin/dashboard" replace />;
+  if (role === 'superadmin' || role === 'admin' || role === 'branch_admin' || role === 'manager') return <Navigate to="/admin/dashboard" replace />;
   return <Navigate to="/employee/dashboard" replace />;
 };
 
@@ -82,7 +82,7 @@ function App() {
 
               {/* Admin Routes */}
               <Route path="/admin" element={
-                <ProtectedRoute allowedRoles={['admin', 'manager', 'branch_admin']}>
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'manager', 'branch_admin']}>
                   <Layout />
                 </ProtectedRoute>
               }>
@@ -107,7 +107,7 @@ function App() {
 
               {/* Employee Routes */}
               <Route path="/employee" element={
-                <ProtectedRoute allowedRoles={['employee']}>
+                <ProtectedRoute allowedRoles={['employee', 'superadmin', 'admin', 'manager', 'branch_admin']}>
                   <Layout />
                 </ProtectedRoute>
               }>

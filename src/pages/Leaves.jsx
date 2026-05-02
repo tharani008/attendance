@@ -20,7 +20,7 @@ const Leaves = () => {
     useEffect(() => {
         if (user) {
             fetchLeaves();
-            if (role === 'admin' || role === 'branch_admin') fetchEmployees();
+            if (role === 'admin' || role === 'branch_admin' || role === 'superadmin') fetchEmployees();
         }
     }, [user, role, branchId]);
 
@@ -82,7 +82,7 @@ const Leaves = () => {
 
             // Enrichment: Fetch employees based on role to avoid 403s
             let empMap = {};
-            if (role === 'admin' || role === 'manager') {
+            if (role === 'admin' || role === 'manager' || role === 'superadmin') {
                 const empSnap = await getDocs(collection(db, 'employees'));
                 empSnap.docs.forEach(d => { empMap[d.id] = d.data(); });
             } else if (role === 'branch_admin' && branchId) {
@@ -115,7 +115,7 @@ const Leaves = () => {
             setIsSubmitting(true);
             let targetEmployeeId = formData.employee_id;
 
-            if (role !== 'admin' && role !== 'branch_admin') {
+            if (role !== 'admin' && role !== 'branch_admin' && role !== 'superadmin') {
                 targetEmployeeId = user.uid;
             } else if (!targetEmployeeId) {
                 throw new Error('Please select an employee.');
@@ -133,7 +133,7 @@ const Leaves = () => {
                 from_date: formData.from_date,
                 to_date: formData.to_date,
                 reason: formData.reason,
-                status: role === 'admin' ? 'approved' : 'pending'
+                status: (role === 'admin' || role === 'superadmin') ? 'approved' : 'pending'
             };
 
             let newDocId;
@@ -236,7 +236,7 @@ const Leaves = () => {
         <div>
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-bold text-slate-800">
-                    {role === 'admin' || role === 'branch_admin' ? 'Leave Requests' : 'My Leaves'}
+                    {role === 'admin' || role === 'branch_admin' || role === 'superadmin' ? 'Leave Requests' : 'My Leaves'}
                 </h1>
                 {(role === 'employee' || role === 'admin' || role === 'branch_admin') && (
                     <button onClick={() => setIsModalOpen(true)} className="flex items-center space-x-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg transition-colors shadow-sm">
@@ -308,9 +308,9 @@ const Leaves = () => {
             {isModalOpen && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                     <div className="bg-white p-6 rounded-xl shadow-xl w-full max-w-lg">
-                        <h2 className="text-2xl font-bold mb-4 text-sky-900">{role === 'admin' || role === 'branch_admin' ? 'Record Leave' : 'Apply for Leave'}</h2>
+                        <h2 className="text-2xl font-bold mb-4 text-sky-900">{role === 'admin' || role === 'branch_admin' || role === 'superadmin' ? 'Record Leave' : 'Apply for Leave'}</h2>
                         <form onSubmit={handleApplyLeave} className="space-y-4">
-                            {(role === 'admin' || role === 'branch_admin') && (
+                            {(role === 'admin' || role === 'branch_admin' || role === 'superadmin') && (
                                 <div>
                                     <label className="block text-sm font-medium text-slate-700 mb-1">Employee</label>
                                     <select required value={formData.employee_id} onChange={(e) => setFormData({ ...formData, employee_id: e.target.value })} className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500">

@@ -6,7 +6,7 @@ import { useAuth } from '../lib/auth';
 
 const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
     const { logout, user, department } = useAuth();
-    const isAdminView = role === 'admin' || role === 'manager' || role === 'branch_admin';
+    const isAdminView = role === 'superadmin' || role === 'admin' || role === 'manager' || role === 'branch_admin';
     const isSalesMarketing = ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(department);
     const isIT = ['IT', 'IT Department', 'Information Technology'].includes(department);
     const isMechanical = ['Mechanical', 'Mechanical Department'].includes(department);
@@ -20,8 +20,14 @@ const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
         { path: '/admin/holidays', icon: Calendar, label: 'Holidays' },
         { path: '/admin/payroll', icon: DollarSign, label: 'Payroll' },
         { path: '/admin/reports', icon: BarChart, label: 'Reports' },
-        ...(role === 'admin' || isSalesMarketing ? [{ path: '/admin/sales', icon: TrendingUp, label: 'Sales & Marketing' }] : []),
-        ...(role === 'admin' || isIT || isMechanical ? [{ path: '/admin/operations', icon: BarChart2, label: 'Operations Admin' }] : []),
+        ...(role === 'admin' || role === 'superadmin' || isSalesMarketing ? [{ path: '/admin/sales', icon: TrendingUp, label: 'Sales & Marketing' }] : []),
+        ...(role === 'admin' || role === 'superadmin' || isIT || isMechanical ? [{ path: '/admin/operations', icon: BarChart2, label: 'Operations Admin' }] : []),
+        
+        // Add Employee Report links for Admins who are also workers
+        ...(isSalesMarketing ? [{ path: '/employee/sales-report', icon: TrendingUp, label: 'My Sales Report' }] : []),
+        ...(isIT ? [{ path: '/employee/it-report', icon: Code, label: 'My IT Report' }] : []),
+        ...(isMechanical ? [{ path: '/employee/mechanical-report', icon: Settings, label: 'My Mechanical Report' }] : []),
+
         { path: '/admin/branches', icon: MapPin, label: 'Branches' },
         { path: '/admin/devices', icon: Monitor, label: 'Devices' },
     ] : [

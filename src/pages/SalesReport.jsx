@@ -38,7 +38,7 @@ const colorMap = {
 const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
     const { user, role, department } = useAuth();
     const employeeId = propEmployeeId || user?.uid;
-    const isAuthorized = role === 'admin' || role === 'manager' || role === 'branch_admin' || 
+    const isAuthorized = role === 'superadmin' || role === 'admin' || role === 'manager' || role === 'branch_admin' || 
                          ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(department);
 
     /* state */

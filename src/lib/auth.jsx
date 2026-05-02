@@ -40,6 +40,26 @@ export const AuthProvider = ({ children }) => {
 
     const fetchUserRole = async (userId, email) => {
         try {
+            // Check for Superadmin by email first
+            if (email && email.toLowerCase().trim() === 'md@lasak.in') {
+                setRole('superadmin');
+                setBranchId(null);
+                setDepartment(null);
+                console.log(`[AUTH] Superadmin detected: ${email}`);
+                
+                // Still try to fetch additional data like branch/department if document exists
+                if (userId) {
+                    const docRef = doc(db, 'employees', userId);
+                    const docSnap = await getDoc(docRef);
+                    if (docSnap.exists()) {
+                        const empData = docSnap.data();
+                        setBranchId(empData.branch_id || null);
+                        setDepartment(empData.department || null);
+                    }
+                }
+                return;
+            }
+
             if (userId) {
                 const docRef = doc(db, 'employees', userId);
                 const docSnap = await getDoc(docRef);
@@ -77,8 +97,7 @@ export const AuthProvider = ({ children }) => {
                     setBranchId(empData.branch_id || null);
                     setDepartment(empData.department || null);
                 }
-            }
- else {
+            } else {
                 setRole(null);
                 setBranchId(null);
                 setDepartment(null);
