@@ -15,7 +15,7 @@ const OperationsAdminDashboard = () => {
     const [activeTab, setActiveTab] = useState('IT'); // 'IT', 'Mechanical', or 'Civil'
     const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
     const [reports, setReports] = useState([]);
-    const [employees, setEmployees] = useState([]);
+    const [error, setError] = useState(null);
     const [stats, setStats] = useState({ avgProductivity: 0, totalHours: 0, completionRate: 0 });
 
     const TODAY = format(new Date(), 'yyyy-MM-dd');
@@ -59,8 +59,8 @@ const OperationsAdminDashboard = () => {
             });
 
         } catch (e) {
-            console.error('[OPERATIONS ADMIN] Load Error:', e);
-            alert('Error loading reports: ' + e.message);
+            console.error('Error fetching reports:', e);
+            setError('Missing permissions for this department. Please contact Superadmin.');
         } finally {
             setLoading(false);
         }
@@ -183,6 +183,13 @@ const OperationsAdminDashboard = () => {
                     </button>
                 </div>
             </div>
+
+            {error && (
+                <div className="bg-red-50 border border-red-100 p-4 rounded-2xl flex items-center gap-3 text-red-600 text-sm font-bold animate-in fade-in slide-in-from-top-4">
+                    <AlertCircle size={20} />
+                    {error}
+                </div>
+            )}
 
             {/* Quick Stats */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
