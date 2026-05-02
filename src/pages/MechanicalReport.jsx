@@ -19,26 +19,27 @@ const MechanicalReport = () => {
     
     const [history, setHistory] = useState([]);
     const [todayReport, setTodayReport] = useState(null);
-
+ 
     const [form, setForm] = useState({
         course_name: '',
+        total_students: 0,
+        attended_students: 0,
         scheduled_classes: 0,
         completed_classes: 0,
-        tools_used: '',
-        teaching_hours: 0,
-        design_hours: 0,
+        mech_hours: 0,
+        lasak_tech_work: '',
+        lasak_tech_hours: 0,
         productivity_score: 5,
-        task_status: 'In Progress',
-        output_details: ''
+        task_status: 'In Progress'
     });
-
+ 
     const TODAY = format(new Date(), 'yyyy-MM-dd');
     const THIS_MONTH = format(new Date(), 'yyyy-MM');
-
+ 
     useEffect(() => {
         if (user?.uid) loadData();
     }, [user]);
-
+ 
     const loadData = async () => {
         setLoading(true);
         try {
@@ -49,17 +50,18 @@ const MechanicalReport = () => {
                 setTodayReport(data);
                 setForm({
                     course_name: data.course_name || '',
+                    total_students: data.total_students || 0,
+                    attended_students: data.attended_students || 0,
                     scheduled_classes: data.scheduled_classes || 0,
                     completed_classes: data.completed_classes || 0,
-                    tools_used: data.tools_used || '',
-                    teaching_hours: data.teaching_hours || 0,
-                    design_hours: data.design_hours || 0,
+                    mech_hours: data.mech_hours || 0,
+                    lasak_tech_work: data.lasak_tech_work || '',
+                    lasak_tech_hours: data.lasak_tech_hours || 0,
                     productivity_score: data.productivity_score || 5,
-                    task_status: data.task_status || 'In Progress',
-                    output_details: data.output_details || ''
+                    task_status: data.task_status || 'In Progress'
                 });
             }
-
+ 
             const q = query(
                 collection(db, 'mechanical_daily_reports'),
                 where('employee_id', '==', user.uid),
@@ -75,7 +77,7 @@ const MechanicalReport = () => {
             setLoading(false);
         }
     };
-
+ 
     const handleSave = async (e) => {
         e.preventDefault();
         setSaving(true);
@@ -91,7 +93,7 @@ const MechanicalReport = () => {
                 status: 'Pending',
                 updated_at: new Date().toISOString()
             };
-
+ 
             await setDoc(doc(db, 'mechanical_daily_reports', reportId), reportData, { merge: true });
             setSaved(true);
             setTimeout(() => setSaved(false), 3000);
@@ -102,13 +104,13 @@ const MechanicalReport = () => {
             setSaving(false);
         }
     };
-
+ 
     if (loading) return (
         <div className="flex items-center justify-center py-20">
             <Loader2 className="animate-spin text-orange-500" size={32} />
         </div>
     );
-
+ 
     return (
         <div className="max-w-5xl mx-auto space-y-6">
             {/* Header */}
@@ -118,41 +120,58 @@ const MechanicalReport = () => {
                         <Settings className="text-orange-500" size={20} />
                         <span className="text-[10px] font-black uppercase tracking-[0.2em] text-orange-600/50">Mechanical Department</span>
                     </div>
-                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">Productivity & Operations</h1>
+                    <h1 className="text-3xl font-black text-slate-900 tracking-tight">Productivity Tracker</h1>
                     <p className="text-slate-500 font-medium">{format(new Date(), 'EEEE, dd MMMM yyyy')}</p>
                 </div>
                 {todayReport?.status === 'Approved' && (
                     <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 text-emerald-700 rounded-full border border-emerald-100 font-bold text-xs">
-                        <CheckCircle2 size={16} /> APPROVED BY MANAGER
+                        <CheckCircle2 size={16} /> APPROVED
                     </div>
                 )}
             </div>
-
+ 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Form Section */}
                 <form onSubmit={handleSave} className="lg:col-span-2 space-y-6">
                     <div className="bg-white p-8 rounded-3xl shadow-sm border border-slate-100 space-y-8">
                         
-                        {/* Course & Class Tracking */}
-                        <section>
-                            <div className="flex items-center gap-2 mb-4">
-                                <BookOpen className="text-indigo-500" size={18} />
-                                <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Course & Workload</h3>
+                        {/* MECH SECTION */}
+                        <section className="space-y-4">
+                            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                                <PenTool className="text-indigo-500" size={18} />
+                                <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Mechanical Department Work</h3>
                             </div>
+                            
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <div className="md:col-span-2">
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Specific Course/Project</label>
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Course / Project Name</label>
                                     <input 
                                         type="text" 
                                         value={form.course_name}
                                         onChange={e => setForm({...form, course_name: e.target.value})}
-                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-medium transition-all"
-                                        placeholder="e.g. AutoCAD Design, CNC Programming..."
-                                        required
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-medium"
+                                        placeholder="e.g. AutoCAD - Batch 1"
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Scheduled Classes</label>
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Total Students</label>
+                                    <input 
+                                        type="number" 
+                                        value={form.total_students}
+                                        onChange={e => setForm({...form, total_students: parseInt(e.target.value) || 0})}
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-medium"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Students Attended Today</label>
+                                    <input 
+                                        type="number" 
+                                        value={form.attended_students}
+                                        onChange={e => setForm({...form, attended_students: parseInt(e.target.value) || 0})}
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-medium"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Scheduled Classes</label>
                                     <input 
                                         type="number" 
                                         value={form.scheduled_classes}
@@ -161,7 +180,7 @@ const MechanicalReport = () => {
                                     />
                                 </div>
                                 <div>
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Completed Classes</label>
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Completed Classes</label>
                                     <input 
                                         type="number" 
                                         value={form.completed_classes}
@@ -169,128 +188,98 @@ const MechanicalReport = () => {
                                         className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-medium"
                                     />
                                 </div>
-                            </div>
-                        </section>
-
-                        {/* Tools & Status */}
-                        <section>
-                            <div className="flex items-center gap-2 mb-4">
-                                < Drill className="text-rose-500" size={18} />
-                                <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Operational Tools</h3>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Tools/Software Used</label>
-                                    <input 
-                                        type="text" 
-                                        value={form.tools_used}
-                                        onChange={e => setForm({...form, tools_used: e.target.value})}
-                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-medium"
-                                        placeholder="e.g. CAD, CAM, SolidWorks"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Task Status</label>
-                                    <select 
-                                        value={form.task_status}
-                                        onChange={e => setForm({...form, task_status: e.target.value})}
-                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-bold text-slate-700"
-                                    >
-                                        <option value="In Progress">In Progress</option>
-                                        <option value="Completed">Completed</option>
-                                        <option value="Blocked">Blocked</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </section>
-
-                        {/* Time & Productivity */}
-                        <section className="bg-orange-50/50 p-6 rounded-3xl border border-orange-100">
-                            <div className="flex items-center gap-2 mb-4">
-                                <Clock className="text-orange-500" size={18} />
-                                <h3 className="text-sm font-bold text-orange-900 uppercase tracking-wider">Metrics & Hours</h3>
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <div>
-                                    <label className="block text-[10px] font-bold text-orange-600 uppercase mb-1 ml-1">Teaching/Practical Hrs</label>
+                                <div className="md:col-span-2">
+                                    <label className="block text-[10px] font-bold text-indigo-600 uppercase mb-1">Hours Spent on Mech Dept</label>
                                     <input 
                                         type="number" step="0.5"
-                                        value={form.teaching_hours}
-                                        onChange={e => setForm({...form, teaching_hours: parseFloat(e.target.value) || 0})}
-                                        className="w-full px-4 py-3 bg-white border border-orange-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-medium"
+                                        value={form.mech_hours}
+                                        onChange={e => setForm({...form, mech_hours: parseFloat(e.target.value) || 0})}
+                                        className="w-full px-4 py-3 bg-indigo-50 border border-indigo-100 rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none font-bold text-indigo-900"
                                     />
-                                </div>
-                                <div>
-                                    <label className="block text-[10px] font-bold text-orange-600 uppercase mb-1 ml-1">Design/Technical Hrs</label>
-                                    <input 
-                                        type="number" step="0.5"
-                                        value={form.design_hours}
-                                        onChange={e => setForm({...form, design_hours: parseFloat(e.target.value) || 0})}
-                                        className="w-full px-4 py-3 bg-white border border-orange-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-medium"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="block text-[10px] font-bold text-orange-600 uppercase mb-1 ml-1">Productivity Score (1-10)</label>
-                                    <input 
-                                        type="range" min="1" max="10"
-                                        value={form.productivity_score}
-                                        onChange={e => setForm({...form, productivity_score: parseInt(e.target.value)})}
-                                        className="w-full h-2 bg-orange-200 rounded-lg appearance-none cursor-pointer mt-4"
-                                    />
-                                    <div className="text-center mt-1 text-lg font-black text-orange-600">{form.productivity_score}</div>
                                 </div>
                             </div>
                         </section>
-
-                        <section>
-                            <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1 ml-1">Output Details & Observations</label>
-                            <textarea 
-                                value={form.output_details}
-                                onChange={e => setForm({...form, output_details: e.target.value})}
-                                rows={4}
-                                className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-orange-500 outline-none font-medium resize-none"
-                                placeholder="Describe project progress or workshop activity..."
+ 
+                        {/* LASAK TECH SECTION */}
+                        <section className="space-y-4">
+                            <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
+                                <Zap className="text-amber-500" size={18} />
+                                <h3 className="text-sm font-bold text-slate-800 uppercase tracking-wider">Lasak Tech Work</h3>
+                            </div>
+                            
+                            <div className="space-y-4">
+                                <div>
+                                    <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">What work did you do for Lasak Tech?</label>
+                                    <textarea 
+                                        value={form.lasak_tech_work}
+                                        onChange={e => setForm({...form, lasak_tech_work: e.target.value})}
+                                        rows={3}
+                                        className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-2xl focus:ring-2 focus:ring-amber-500 outline-none font-medium resize-none"
+                                        placeholder="Describe any technical tasks, design work, or other Lasak Tech support..."
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold text-amber-600 uppercase mb-1">Hours Spent on Lasak Tech</label>
+                                    <input 
+                                        type="number" step="0.5"
+                                        value={form.lasak_tech_hours}
+                                        onChange={e => setForm({...form, lasak_tech_hours: parseFloat(e.target.value) || 0})}
+                                        className="w-full px-4 py-3 bg-amber-50 border border-amber-100 rounded-2xl focus:ring-2 focus:ring-amber-500 outline-none font-bold text-amber-900"
+                                    />
+                                </div>
+                            </div>
+                        </section>
+ 
+                        <section className="pt-4 border-t border-slate-100">
+                            <div className="flex items-center justify-between mb-4">
+                                <span className="text-xs font-bold text-slate-500 uppercase tracking-widest">Productivity Score</span>
+                                <span className="text-xl font-black text-orange-600">{form.productivity_score}/10</span>
+                            </div>
+                            <input 
+                                type="range" min="1" max="10"
+                                value={form.productivity_score}
+                                onChange={e => setForm({...form, productivity_score: parseInt(e.target.value)})}
+                                className="w-full h-2 bg-slate-100 rounded-lg appearance-none cursor-pointer accent-orange-600"
                             />
                         </section>
-
+ 
                         <button 
                             disabled={saving || todayReport?.status === 'Approved'}
                             className="w-full py-4 bg-gradient-to-r from-orange-600 to-rose-700 text-white rounded-2xl font-bold shadow-lg shadow-orange-100 hover:shadow-xl transition-all disabled:opacity-50 flex items-center justify-center gap-2"
                         >
                             {saving ? <Loader2 className="animate-spin" size={20} /> : <Save size={20} />}
-                            {todayReport ? 'Update Report' : 'Submit Report'}
+                            {todayReport ? 'Update Today\'s Report' : 'Submit Today\'s Report'}
                         </button>
-
+ 
                         {saved && (
                             <p className="text-center text-emerald-600 font-bold animate-bounce mt-4">
-                                Report Saved Successfully!
+                                Saved Successfully!
                             </p>
                         )}
                     </div>
                 </form>
-
+ 
                 {/* Sidebar Stats */}
                 <div className="space-y-6">
-                    <div className="bg-gradient-to-br from-slate-900 to-slate-800 p-6 rounded-3xl shadow-xl text-white">
-                        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Operations Summary</h3>
+                    <div className="bg-slate-900 p-6 rounded-3xl shadow-xl text-white relative overflow-hidden">
+                        <div className="absolute top-0 right-0 w-32 h-32 bg-orange-500/10 rounded-full -translate-y-1/2 translate-x-1/2 blur-2xl" />
+                        <h3 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Productivity Summary</h3>
                         <div className="space-y-4">
                             <div className="flex justify-between items-center">
-                                <span className="text-slate-400 text-sm">Classes Done</span>
-                                <span className="text-lg font-black">{history.reduce((s, r) => s + (r.completed_classes || 0), 0)}</span>
+                                <span className="text-slate-400 text-sm">Mech Hours</span>
+                                <span className="text-lg font-black text-indigo-400">{form.mech_hours}h</span>
                             </div>
                             <div className="flex justify-between items-center">
-                                <span className="text-slate-400 text-sm">Design Hrs</span>
-                                <span className="text-lg font-black text-orange-400">{history.reduce((s, r) => s + (r.design_hours || 0), 0)}h</span>
+                                <span className="text-slate-400 text-sm">Tech Hours</span>
+                                <span className="text-lg font-black text-amber-400">{form.lasak_tech_hours}h</span>
                             </div>
-                            <div className="flex justify-between items-center border-t border-white/10 pt-4 mt-2">
-                                <span className="text-slate-400 text-sm">Avg Score</span>
-                                <span className="text-xl font-black text-emerald-400">
-                                    {(history.reduce((s, r) => s + (r.productivity_score || 0), 0) / (history.length || 1)).toFixed(1)}
-                                </span>
+                            <div className="flex justify-between items-center pt-4 border-t border-white/10">
+                                <span className="text-slate-400 text-sm">Total Hours</span>
+                                <span className="text-xl font-black text-orange-400">{form.mech_hours + form.lasak_tech_hours}h</span>
                             </div>
                         </div>
                     </div>
-
+ 
                     <div className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100">
                         <h3 className="text-xs font-bold text-slate-800 uppercase tracking-widest mb-4">Recent Submissions</h3>
                         <div className="space-y-3">
@@ -298,7 +287,7 @@ const MechanicalReport = () => {
                                 <div key={item.id} className="p-3 bg-slate-50 rounded-xl flex items-center justify-between group hover:bg-orange-50 transition-colors">
                                     <div>
                                         <p className="text-[10px] font-bold text-slate-400 uppercase">{item.date}</p>
-                                        <p className="text-xs font-bold text-slate-700 truncate max-w-[120px]">{item.course_name}</p>
+                                        <p className="text-xs font-bold text-slate-700 truncate max-w-[120px]">{item.course_name || 'N/A'}</p>
                                     </div>
                                     <div className={cn(
                                         "px-2 py-1 rounded-md text-[8px] font-black uppercase",

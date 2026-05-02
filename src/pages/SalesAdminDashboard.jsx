@@ -119,7 +119,23 @@ const SalesAdminDashboard = () => {
                 );
             }
             const empSnap = await getDocs(empQ);
-            const emps = empSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+            let emps = empSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+            /* 1b. fetch Admins/Superadmins to ensure their reports show up if they fill them */
+            try {
+                const adminSnap = await getDocs(query(
+                    collection(db, 'employees'), 
+                    where('role', 'in', ['admin', 'superadmin'])
+                ));
+                adminSnap.docs.forEach(d => {
+                    if (!emps.some(e => e.id === d.id)) {
+                        emps.push({ id: d.id, ...d.data() });
+                    }
+                });
+            } catch (adminErr) {
+                console.warn('[SalesAdmin] Failed to fetch admins:', adminErr);
+            }
+
             setEmployees(emps);
 
             if (emps.length === 0) { setLoading(false); return; }
@@ -140,7 +156,7 @@ const SalesAdminDashboard = () => {
             );
             repSnap.docs.forEach(d => {
                 const rd = d.data();
-                if (emps.some(e => e.id === rd.employee_id)) todayMap[rd.employee_id] = rd;
+                todayMap[rd.employee_id] = { id: d.id, ...rd };
             });
             setTodayReports(todayMap);
 
@@ -151,7 +167,6 @@ const SalesAdminDashboard = () => {
             );
             monthSnap.docs.forEach(d => {
                 const rd = d.data();
-                if (!emps.some(e => e.id === rd.employee_id)) return;
                 if (!monthMap[rd.employee_id]) {
                     monthMap[rd.employee_id] = { daily_calls: 0, connected_calls: 0, prospects: 0, expected_conversions: 0, conversion_value: 0, days: 0 };
                 }

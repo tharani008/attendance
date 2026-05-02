@@ -7,6 +7,8 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, DollarSign, Clock,
 import { calculateEmployeePayroll } from '../utils/payroll';
 import { useNavigate, useParams } from 'react-router-dom';
 import SalesReport from './SalesReport';
+import ITReport from './ITReport';
+import MechanicalReport from './MechanicalReport';
 
 const EmployeeDashboard = () => {
     const { user, role: currentUserRole } = useAuth();
@@ -655,12 +657,29 @@ const EmployeeDashboard = () => {
                 </div>
             </div>
 
-            {/* Sales & Marketing Report Section */}
-            {['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(employee?.department) && (
-                <div className="mt-2">
-                    <SalesReport employeeId={targetUid} readOnly={!!(paramId && isAdmin)} />
-                </div>
-            )}
+            {/* Reports Section (Sales, IT, Mechanical) */}
+            <div className="space-y-6">
+                {/* Sales & Marketing Report Section */}
+                {(['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(employee?.department) || isAdmin) && (
+                    <div className="mt-2">
+                        <SalesReport employeeId={targetUid} readOnly={!!(paramId && isAdmin)} />
+                    </div>
+                )}
+
+                {/* IT Report Section */}
+                {(employee?.department === 'IT' || isAdmin) && (
+                    <div className="mt-2">
+                        <ITReport />
+                    </div>
+                )}
+
+                {/* Mechanical Report Section */}
+                {(employee?.department === 'Mechanical' || isAdmin) && (
+                    <div className="mt-2">
+                        <MechanicalReport />
+                    </div>
+                )}
+            </div>
 
             {/* Admin Edit Modal */}
             {isEditModalOpen && (

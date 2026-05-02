@@ -40,24 +40,33 @@ export const AuthProvider = ({ children }) => {
 
     const fetchUserRole = async (userId, email) => {
         try {
-            // Check for Superadmin by email first
-            if (email && email.toLowerCase().trim() === 'md@lasak.in') {
+            // Check for Superadmin/Admin by email first
+            const normalizedEmail = email?.toLowerCase().trim();
+            if (normalizedEmail === 'md@lasak.in') {
                 setRole('superadmin');
                 setBranchId(null);
                 setDepartment(null);
                 console.log(`[AUTH] Superadmin detected: ${email}`);
-                
-                // Still try to fetch additional data like branch/department if document exists
-                if (userId) {
-                    const docRef = doc(db, 'employees', userId);
-                    const docSnap = await getDoc(docRef);
-                    if (docSnap.exists()) {
-                        const empData = docSnap.data();
-                        setBranchId(empData.branch_id || null);
-                        setDepartment(empData.department || null);
-                    }
-                }
+                if (userId) await syncAdminData(userId);
                 return;
+            }
+
+            if (['elavarasan.lasak@gmail.com', 'karthi.lasak@gmail.com'].includes(normalizedEmail)) {
+                setRole('admin');
+                console.log(`[AUTH] Admin detected via email: ${email}`);
+                if (userId) await syncAdminData(userId);
+                return;
+            }
+
+            // Helper to fetch branch/dept for hardcoded admins
+            async function syncAdminData(uid) {
+                const docRef = doc(db, 'employees', uid);
+                const docSnap = await getDoc(docRef);
+                if (docSnap.exists()) {
+                    const empData = docSnap.data();
+                    setBranchId(empData.branch_id || null);
+                    setDepartment(empData.department || null);
+                }
             }
 
             if (userId) {

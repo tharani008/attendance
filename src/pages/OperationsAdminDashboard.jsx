@@ -40,7 +40,7 @@ const OperationsAdminDashboard = () => {
 
             // Calculate Stats
             const totalScore = reportList.reduce((s, r) => s + (r.productivity_score || 0), 0);
-            const totalHrs = reportList.reduce((s, r) => s + (r.teaching_hours || 0) + (r.dev_hours || r.design_hours || 0), 0);
+            const totalHrs = reportList.reduce((s, r) => s + (r.edu_hours || r.mech_hours || 0) + (r.lasak_tech_hours || 0), 0);
             const avgScore = reportList.length > 0 ? (totalScore / reportList.length).toFixed(1) : 0;
             
             setStats({
@@ -67,9 +67,9 @@ const OperationsAdminDashboard = () => {
     };
 
     const handleExportWeekly = () => {
-        const csv = 'Date,Staff,Department,Course,Status,Score,Output\n' + 
+        const csv = 'Date,Staff,Department,Course,Students,Attended,Classes,Status,Score,Output\n' + 
             reports.filter(r => r.status === 'Approved').map(r => 
-                `"${r.date}","${r.employee_name}","${r.department}","${r.course_name}","${r.task_status}",${r.productivity_score},"${(r.output_details || '').replace(/"/g, '""')}"`
+                `"${r.date}","${r.employee_name}","${r.department}","${r.course_name}",${r.total_students},${r.attended_students},"${r.completed_classes}/${r.scheduled_classes}","${r.task_status}",${r.productivity_score},"${(r.lasak_tech_work || r.output_details || '').replace(/"/g, '""')}"`
             ).join('\n');
         
         const blob = new Blob([csv], { type: 'text/csv' });
@@ -137,7 +137,7 @@ const OperationsAdminDashboard = () => {
                         <Clock size={24} />
                     </div>
                     <div>
-                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Tech Hours</p>
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Work Hours</p>
                         <p className="text-2xl font-black text-slate-900">{stats.totalHours}h</p>
                     </div>
                 </div>
@@ -147,7 +147,7 @@ const OperationsAdminDashboard = () => {
             <div className="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
                 <div className="p-8 border-b border-slate-50 flex items-center justify-between">
                     <div>
-                        <h2 className="text-xl font-black text-slate-800">Daily Submissions</h2>
+                        <h2 className="text-xl font-black text-slate-800">Productivity Submissions</h2>
                         <p className="text-sm text-slate-400 font-medium">Click on a report to view details and approve</p>
                     </div>
                     <button 
@@ -167,31 +167,42 @@ const OperationsAdminDashboard = () => {
                         <table className="w-full text-left">
                             <thead>
                                 <tr className="bg-slate-50/50">
-                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Date</th>
-                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Staff Name</th>
-                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Course/Project</th>
-                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Classes (C/S)</th>
+                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Staff</th>
+                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Students (A/T)</th>
+                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Classes</th>
+                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Hours (M/T)</th>
                                     <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Score</th>
-                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest">Task Status</th>
-                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Approval</th>
+                                    <th className="px-8 py-4 text-[10px] font-black text-slate-400 uppercase tracking-widest text-right">Approval Status</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-50">
                                 {reports.map(report => (
                                     <tr key={report.id} className="hover:bg-slate-50/50 transition-colors group">
-                                        <td className="px-8 py-4 font-bold text-slate-500 text-xs">{report.date}</td>
                                         <td className="px-8 py-4">
                                             <p className="font-bold text-slate-800 text-sm">{report.employee_name}</p>
-                                        </td>
-                                        <td className="px-8 py-4">
-                                            <p className="font-medium text-slate-600 text-xs truncate max-w-[200px]" title={report.course_name}>
-                                                {report.course_name}
-                                            </p>
+                                            <p className="text-[10px] font-bold text-slate-400 uppercase">{report.date}</p>
                                         </td>
                                         <td className="px-8 py-4 text-center">
-                                            <span className="px-2 py-1 bg-slate-100 rounded-md text-[10px] font-black text-slate-600">
-                                                {report.completed_classes} / {report.scheduled_classes}
-                                            </span>
+                                            <div className="flex flex-col items-center">
+                                                <span className="text-sm font-black text-slate-700">{report.attended_students || 0} / {report.total_students || 0}</span>
+                                                <span className="text-[8px] font-bold text-slate-400 uppercase">Attended</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-8 py-4 text-center">
+                                            <div className="flex flex-col items-center">
+                                                <span className="text-sm font-bold text-slate-600">{report.completed_classes || 0} / {report.scheduled_classes || 0}</span>
+                                                <span className="text-[8px] font-bold text-slate-400 uppercase">Completed</span>
+                                            </div>
+                                        </td>
+                                        <td className="px-8 py-4 text-center">
+                                            <div className="flex gap-2 justify-center">
+                                                <span className="px-2 py-1 bg-violet-50 text-violet-700 rounded-md text-[10px] font-black" title="Main Dept Hours">
+                                                    {report.edu_hours || report.mech_hours || 0}h
+                                                </span>
+                                                <span className="px-2 py-1 bg-amber-50 text-amber-700 rounded-md text-[10px] font-black" title="Lasak Tech Hours">
+                                                    {report.lasak_tech_hours || 0}h
+                                                </span>
+                                            </div>
                                         </td>
                                         <td className="px-8 py-4 text-center">
                                             <span className={cn(
@@ -200,15 +211,6 @@ const OperationsAdminDashboard = () => {
                                                 report.productivity_score <= 4 ? "text-rose-500" : "text-amber-500"
                                             )}>
                                                 {report.productivity_score}
-                                            </span>
-                                        </td>
-                                        <td className="px-8 py-4">
-                                            <span className={cn(
-                                                "px-2 py-1 rounded-full text-[10px] font-black uppercase border",
-                                                report.task_status === 'Completed' ? "bg-emerald-50 text-emerald-700 border-emerald-100" :
-                                                report.task_status === 'Blocked' ? "bg-rose-50 text-rose-700 border-rose-100" : "bg-amber-50 text-amber-700 border-amber-100"
-                                            )}>
-                                                {report.task_status}
                                             </span>
                                         </td>
                                         <td className="px-8 py-4 text-right">
