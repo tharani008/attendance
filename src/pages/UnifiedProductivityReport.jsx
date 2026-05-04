@@ -31,7 +31,7 @@ const COURSES = {
         '3D Printing', 'WIRING HARNESS'
     ],
     Civil: [
-        'CIVILCAD', 'REVIT', 'STAAD PRO', 'SKETCHUP', '3DS MAX', 'tekla'
+        'CIVILCAD', 'REVIT', 'STAAD PRO', 'SKETCHUP', '3DS MAX', 'tekla', 'LUMION', 'V-RAY'
     ]
 };
 

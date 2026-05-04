@@ -21,11 +21,11 @@ const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
         { path: '/admin/holidays', icon: Calendar, label: 'Holidays' },
         { path: '/admin/payroll', icon: DollarSign, label: 'Payroll' },
         { path: '/admin/reports', icon: BarChart, label: 'Reports' },
-        ...(role === 'admin' || role === 'superadmin' || isSalesMarketing ? [{ path: '/admin/sales', icon: TrendingUp, label: 'Sales & Marketing' }] : []),
-        ...(role === 'admin' || role === 'superadmin' || isIT || isMechanical || isCivil ? [{ path: '/admin/operations', icon: BarChart2, label: 'Team Productivity' }] : []),
+        ...(role === 'admin' || role === 'superadmin' || (isSalesMarketing && !isIT && !isMechanical && !isCivil) ? [{ path: '/admin/sales', icon: TrendingUp, label: 'Sales & Marketing' }] : []),
+        ...(role === 'admin' || role === 'superadmin' || ((isIT || isMechanical || isCivil) && !isSalesMarketing) ? [{ path: '/admin/operations', icon: BarChart2, label: 'Productivity Tracker' }] : []),
         
         // Individual Report for Admins
-        ...(role === 'admin' || role === 'superadmin' || isIT || isMechanical || isCivil ? [{ path: '/employee/it-report', icon: BookOpen, label: 'My Daily Progress' }] : []),
+        ...(role === 'admin' || role === 'superadmin' || ((isIT || isMechanical || isCivil) && !isSalesMarketing) ? [{ path: '/employee/it-report', icon: BookOpen, label: 'My Daily Progress' }] : []),
 
         { path: '/admin/branches', icon: MapPin, label: 'Branches' },
         { path: '/admin/devices', icon: Monitor, label: 'Devices' },

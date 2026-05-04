@@ -332,8 +332,20 @@ const Employees = () => {
                                             <option value="employee">Employee (Personal Access)</option>
                                             <option value="manager">Manager (Read Attendance)</option>
                                             <option value="branch_admin">Branch Admin (Manage Branch)</option>
-                                            <option value="admin">Admin (Full Access)</option>
-                                            <option value="superadmin">Superadmin (All Permissions)</option>
+                                            
+                                            {currentUserRole === 'superadmin' ? (
+                                                <>
+                                                    <option value="admin">Admin (Full Access)</option>
+                                                    <option value="superadmin">Superadmin (All Permissions)</option>
+                                                </>
+                                            ) : (
+                                                /* Non-superadmins cannot assign Admin/Superadmin roles */
+                                                (formData.role === 'admin' || formData.role === 'superadmin') && (
+                                                    <option value={formData.role} disabled>
+                                                        {formData.role === 'admin' ? 'Admin (Locked)' : 'Superadmin (Locked)'}
+                                                    </option>
+                                                )
+                                            )}
                                         </select>
                                     </div>
                                     <div>

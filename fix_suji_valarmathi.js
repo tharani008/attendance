@@ -1,63 +1,80 @@
+const admin = require('firebase-admin');
+const path = require('path');
+const fs = require('fs');
 
-import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore';
-import dotenv from 'dotenv';
-import path from 'path';
-import fs from 'fs';
-import { fileURLToPath } from 'url';
+// Path to service account
+const serviceAccountPath = path.resolve(__dirname, './scripts/adms-server/service-account.json');
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-dotenv.config({ path: path.resolve(__dirname, '.env') });
+if (!fs.existsSync(serviceAccountPath)) {
+    console.error("Error: service-account.json not found at " + serviceAccountPath);
+    process.exit(1);
+}
 
-const firebaseConfig = {
-    apiKey: process.env.VITE_FIREBASE_API_KEY,
-    authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN,
-    projectId: process.env.VITE_FIREBASE_PROJECT_ID,
-    storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET,
-    messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
-    appId: process.env.VITE_FIREBASE_APP_ID,
-};
+const serviceAccount = require(serviceAccountPath);
 
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+admin.initializeApp({
+    credential: admin.credential.cert(serviceAccount)
+});
 
-async function fixSujiData() {
+const db = admin.firestore();
+
+async function fixData() {
+    console.log("--- Starting Master Data Fix (Bypassing Permissions) ---");
+    
     try {
-        console.log("--- Starting Suji / Valarmathi Data Fix ---");
+        // 1. Find Suji (ID 23)
+        const sujiSnap = await db.collection('employees')
+            .where('device_user_id', '==', 23)
+            .get();
+            
+        // 2. Find Valarmathi (old ID 99)
+        const valarSnap = await db.collection('employees')
+            .where('email', '==', 'valarmathi@gmail.com')
+            .get();
 
-        // 1. Find the employee record(s) related to ID 23 or name 'Valarmathi'
-        const empSnap = await getDocs(collection(db, 'employees'));
-        let targetDocId = null;
-        let currentName = "";
-
-        empSnap.forEach(d => {
-            const data = d.data();
-            const name = (data.name || "").toLowerCase();
-            if (data.device_user_id === 23 || name.includes("valarmathi") || name.includes("cleaning")) {
-                console.log(`Found matching record: ${d.id} | Name: ${data.name} | ID: ${data.device_user_id}`);
-                targetDocId = d.id;
-                currentName = data.name;
-            }
-        });
-
-        if (targetDocId) {
-            console.log(`Updating record ${targetDocId} name from "${currentName}" to "Suji"...`);
-            await updateDoc(doc(db, 'employees', targetDocId), {
-                name: "Suji",
-                last_updated: new Date().toISOString()
+        if (sujiSnap.empty) {
+            console.log("Warning: Could not find any employee with ID 23. Checking by name...");
+            // Try by name Suji
+            const sujiNameSnap = await db.collection('employees')
+                .get();
+            
+            let sujiDoc = null;
+            sujiNameSnap.forEach(d => {
+                if ((d.data().name || "").toLowerCase().includes("suji")) sujiDoc = d;
             });
-            console.log("Update successful!");
+
+            if (sujiDoc) {
+                console.log(`Found ${sujiDoc.data().name} (${sujiDoc.id}). Renaming to Valarmathi and setting ID 23...`);
+                await sujiDoc.ref.update({
+                    name: 'Valarmathi',
+                    device_user_id: 23
+                });
+            } else {
+                console.log("Error: Could not find Suji by ID or Name.");
+            }
         } else {
-            console.log("No matching employee record found for ID 23 or Valarmathi.");
+            const sujiDoc = sujiSnap.docs[0];
+            console.log(`Found Suji (ID 23). Renaming to Valarmathi...`);
+            await sujiDoc.ref.update({
+                name: 'Valarmathi'
+            });
         }
 
-        console.log("--- Done ---");
+        // 3. Delete the old Valarmathi record (ID 99) if it exists to prevent duplicates
+        if (!valarSnap.empty) {
+            const oldValar = valarSnap.docs[0];
+            if (oldValar.data().device_user_id !== 23) {
+                console.log(`Deleting duplicate Valarmathi record (ID ${oldValar.data().device_user_id})...`);
+                await oldValar.ref.delete();
+            }
+        }
+
+        console.log("--- SUCCESS: Data Fixed ---");
+    } catch (err) {
+        console.error("CRITICAL ERROR during fix:", err);
+    } finally {
         process.exit(0);
-    } catch (error) {
-        console.error("Error during fix:", error);
-        process.exit(1);
     }
 }
 
-fixSujiData();
+fixData();

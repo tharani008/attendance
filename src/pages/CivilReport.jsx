@@ -11,7 +11,7 @@ import {
 import { cn } from '../lib/utils';
 
 const CIVIL_COURSES = [
-    'CIVILCAD', 'REVIT', 'STAAD PRO', 'SKETCHUP', '3DS MAX', 'tekla', 'Other'
+    'CIVILCAD', 'REVIT', 'STAAD PRO', 'SKETCHUP', '3DS MAX', 'tekla', 'LUMION', 'V-RAY', 'Other'
 ];
 
 const CivilReport = () => {
