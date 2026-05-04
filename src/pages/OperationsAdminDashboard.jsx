@@ -275,7 +275,13 @@ const OperationsAdminDashboard = () => {
                                         </td>
                                         <td className="px-8 py-4">
                                             <p className="text-sm font-bold text-slate-700">{report.course_name || 'General Task'}</p>
-                                            <p className="text-[10px] text-slate-400 truncate max-w-[200px]">{report.lasak_tech_work || 'No technical notes'}</p>
+                                            <p className="text-[10px] text-slate-400 truncate max-w-[200px] mb-1">{report.lasak_tech_work || 'No technical notes'}</p>
+                                            {report.task_status === 'On Hold' && report.hold_reason && (
+                                                <div className="flex items-center gap-1.5 p-1.5 bg-amber-50 rounded-lg border border-amber-100 max-w-[200px]">
+                                                    <AlertCircle size={10} className="text-amber-500 shrink-0" />
+                                                    <p className="text-[9px] font-bold text-amber-700 leading-tight italic">Reason: {report.hold_reason}</p>
+                                                </div>
+                                            )}
                                         </td>
                                         <td className="px-8 py-4 text-center">
                                             {report.total_students > 0 ? (

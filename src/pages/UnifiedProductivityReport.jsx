@@ -56,7 +56,8 @@ const UnifiedProductivityReport = () => {
         lasak_tech_work: '',
         lasak_tech_hours: 0,
         productivity_score: 5,
-        task_status: 'In Progress'
+        task_status: 'In Progress',
+        hold_reason: ''
     });
 
     const TODAY = format(new Date(), 'yyyy-MM-dd');
@@ -78,7 +79,8 @@ const UnifiedProductivityReport = () => {
             lasak_tech_work: '',
             lasak_tech_hours: 0,
             productivity_score: 5,
-            task_status: 'In Progress'
+            task_status: 'In Progress',
+            hold_reason: ''
         });
         setSaved(false);
     };
@@ -127,7 +129,8 @@ const UnifiedProductivityReport = () => {
             lasak_tech_work: report.lasak_tech_work || '',
             lasak_tech_hours: report.lasak_tech_hours || 0,
             productivity_score: report.productivity_score || 5,
-            task_status: report.task_status || 'In Progress'
+            task_status: report.task_status || 'In Progress',
+            hold_reason: report.hold_reason || ''
         });
         window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -332,6 +335,22 @@ const UnifiedProductivityReport = () => {
                                         <option value="On Hold">On Hold</option>
                                     </select>
                                 </div>
+
+                                {form.task_status === 'On Hold' && (
+                                    <div className="md:col-span-2 space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
+                                        <label className="text-[10px] font-black text-amber-500 uppercase tracking-widest ml-1 flex items-center gap-2">
+                                            <AlertCircle size={12} />
+                                            Reason for Holding
+                                        </label>
+                                        <textarea 
+                                            value={form.hold_reason}
+                                            onChange={(e) => setForm({...form, hold_reason: e.target.value})}
+                                            placeholder="Please explain why this task/course is currently on hold..."
+                                            className="w-full px-6 py-4 bg-amber-50/30 border border-amber-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:bg-white transition-all font-bold text-slate-700 min-h-[100px]"
+                                            required={form.task_status === 'On Hold'}
+                                        />
+                                    </div>
+                                )}
                             </div>
                         </section>
 
