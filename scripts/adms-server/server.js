@@ -21,6 +21,24 @@ const log = (msg) => {
     fs.appendFileSync(logFile, msg + '\n');
 };
 
+process.on('uncaughtException', (err) => {
+    log(`[FATAL UNCAUGHT EXCEPTION] ${err.stack || err.message}`);
+    process.exit(1);
+});
+
+process.on('unhandledRejection', (reason, promise) => {
+    log(`[FATAL UNHANDLED REJECTION] ${reason.stack || reason}`);
+});
+
+process.on('exit', (code) => {
+    log(`[PROCESS EXIT] Node is exiting with code: ${code}`);
+});
+
+process.on('SIGINT', () => {
+    log(`[SIGINT] Received Ctrl+C`);
+    process.exit(130);
+});
+
 // Load environment variables from the root .env file
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 

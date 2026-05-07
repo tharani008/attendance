@@ -81,9 +81,9 @@ const Attendance = () => {
             let logs = [];
             const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8081';
 
-            if (role === 'employee' || role === 'branch_admin') {
+            if (role === 'employee') {
                 try {
-                    const response = await fetch(`${API_BASE}/api/logs/${user.uid}?startISO=${start.toISOString()}&endISO=${end.toISOString()}`);
+                    const response = await fetch(`${API_BASE}/api/logs/${currentUserDeviceId}?startISO=${start.toISOString()}&endISO=${end.toISOString()}`);
                     if (response.ok) {
                         logs = await response.json();
                     } else {
@@ -100,6 +100,15 @@ const Attendance = () => {
                     const logSnap = await getDocs(query(collection(db, 'attendance_logs'), ...logConstraints));
                     logs = logSnap.docs.map(d => ({ id: d.id, ...d.data() }));
                 }
+            } else if (role === 'branch_admin' && branchId) {
+                const logConstraints = [
+                    where('branch_id', '==', branchId),
+                    where('timestamp', '>=', start.toISOString()),
+                    where('timestamp', '<=', end.toISOString()),
+                    orderBy('timestamp', 'asc')
+                ];
+                const logSnap = await getDocs(query(collection(db, 'attendance_logs'), ...logConstraints));
+                logs = logSnap.docs.map(d => ({ id: d.id, ...d.data() }));
             } else {
                 const logConstraints = [where('timestamp', '>=', start.toISOString()), where('timestamp', '<=', end.toISOString()), orderBy('timestamp', 'asc')];
                 const logSnap = await getDocs(query(collection(db, 'attendance_logs'), ...logConstraints));

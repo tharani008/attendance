@@ -13,7 +13,7 @@ import { cn } from '../lib/utils';
 const OperationsAdminDashboard = () => {
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState('IT'); // 'IT', 'Mechanical', or 'Civil'
-    const [selectedMonth, setSelectedMonth] = useState(format(new Date(), 'yyyy-MM'));
+    const [selectedDate, setSelectedDate] = useState(format(new Date(), 'yyyy-MM-dd'));
     const [reports, setReports] = useState([]);
     const [error, setError] = useState(null);
     const [stats, setStats] = useState({ avgProductivity: 0, totalHours: 0, completionRate: 0 });
@@ -22,7 +22,7 @@ const OperationsAdminDashboard = () => {
 
     useEffect(() => {
         fetchData();
-    }, [activeTab, selectedMonth]);
+    }, [activeTab, selectedDate]);
 
     const fetchData = async () => {
         setLoading(true);
@@ -32,13 +32,13 @@ const OperationsAdminDashboard = () => {
             else if (activeTab === 'Mechanical') collectionName = 'mechanical_daily_reports';
             else if (activeTab === 'Civil') collectionName = 'civil_daily_reports';
             
-            console.log(`[OPERATIONS ADMIN] Fetching from ${collectionName} for ${selectedMonth}...`);
+            console.log(`[OPERATIONS ADMIN] Fetching from ${collectionName} for ${selectedDate}...`);
             
-            // Fetch reports (filtered by month if possible, but for now we fetch all and filter in JS)
+            // Fetch reports
             const reportSnap = await getDocs(collection(db, collectionName));
             
             const reportList = reportSnap.docs.map(d => ({ id: d.id, ...d.data() }))
-                .filter(r => r.month === selectedMonth || (r.date && r.date.startsWith(selectedMonth)))
+                .filter(r => r.date === selectedDate)
                 .sort((a, b) => {
                     const dateCompare = (b.date || '').localeCompare(a.date || '');
                     if (dateCompare !== 0) return dateCompare;
@@ -82,7 +82,7 @@ const OperationsAdminDashboard = () => {
 
     const handleExportMonthly = () => {
         if (reports.length === 0) {
-            alert('No reports to export for this month.');
+            alert('No reports to export for this date.');
             return;
         }
 
@@ -113,7 +113,7 @@ const OperationsAdminDashboard = () => {
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         link.href = URL.createObjectURL(blob);
-        link.download = `Lasak_Productivity_Report_${activeTab}_${selectedMonth}.csv`;
+        link.download = `Lasak_Productivity_Report_${activeTab}_${selectedDate}.csv`;
         link.click();
     };
 
@@ -128,50 +128,44 @@ const OperationsAdminDashboard = () => {
                     </h1>
                     <p className="text-slate-500 font-medium mt-1">Reviewing productivity & progress across technical teams</p>
                 </div>
-                <div className="flex flex-col md:flex-row items-center gap-4">
-                    <div className="flex bg-slate-100 p-1 rounded-xl">
+                <div className="flex flex-col md:flex-row items-center gap-4 w-full md:w-auto mt-4 md:mt-0">
+                    {/* Big Colored Tab Buttons */}
+                    <div className="flex flex-wrap gap-3">
                         <button 
                             onClick={() => setActiveTab('IT')}
                             className={cn(
-                                "px-6 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
-                                activeTab === 'IT' ? "bg-white text-sky-600 shadow-sm" : "text-slate-400"
+                                "px-6 py-3 rounded-2xl text-sm font-black uppercase tracking-wider transition-all border-2",
+                                activeTab === 'IT' ? "bg-sky-50 text-sky-600 border-sky-200 shadow-md ring-2 ring-sky-500/20" : "bg-white text-slate-400 border-slate-100 hover:border-sky-200 hover:text-sky-500 hover:bg-sky-50/50"
                             )}
                         >
-                            IT
+                            IT Report
                         </button>
                         <button 
                             onClick={() => setActiveTab('Mechanical')}
                             className={cn(
-                                "px-6 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
-                                activeTab === 'Mechanical' ? "bg-white text-orange-600 shadow-sm" : "text-slate-400"
+                                "px-6 py-3 rounded-2xl text-sm font-black uppercase tracking-wider transition-all border-2",
+                                activeTab === 'Mechanical' ? "bg-orange-50 text-orange-600 border-orange-200 shadow-md ring-2 ring-orange-500/20" : "bg-white text-slate-400 border-slate-100 hover:border-orange-200 hover:text-orange-500 hover:bg-orange-50/50"
                             )}
                         >
-                            Mech
+                            Mech Report
                         </button>
                         <button 
                             onClick={() => setActiveTab('Civil')}
                             className={cn(
-                                "px-6 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all",
-                                activeTab === 'Civil' ? "bg-white text-emerald-600 shadow-sm" : "text-slate-400"
+                                "px-6 py-3 rounded-2xl text-sm font-black uppercase tracking-wider transition-all border-2",
+                                activeTab === 'Civil' ? "bg-emerald-50 text-emerald-600 border-emerald-200 shadow-md ring-2 ring-emerald-500/20" : "bg-white text-slate-400 border-slate-100 hover:border-emerald-200 hover:text-emerald-500 hover:bg-emerald-50/50"
                             )}
                         >
-                            Civil
+                            Civil Report
                         </button>
-                    </div>
-                    
-                    {/* Submission Links */}
-                    <div className="flex gap-2">
-                        <a href="/employee/it-report" className="px-3 py-2 bg-sky-50 text-sky-600 rounded-xl text-[10px] font-bold uppercase hover:bg-sky-100 transition-all border border-sky-100">IT Report</a>
-                        <a href="/employee/mechanical-report" className="px-3 py-2 bg-orange-50 text-orange-600 rounded-xl text-[10px] font-bold uppercase hover:bg-orange-100 transition-all border border-orange-100">Mech Report</a>
-                        <a href="/employee/civil-report" className="px-3 py-2 bg-emerald-50 text-emerald-600 rounded-xl text-[10px] font-bold uppercase hover:bg-emerald-100 transition-all border border-emerald-100">Civil Report</a>
                     </div>
 
                     <div className="flex items-center gap-2 px-4 py-2 bg-slate-50 border border-slate-100 rounded-xl">
                         <Calendar size={14} className="text-slate-400" />
                         <input 
-                            type="month" 
-                            value={selectedMonth}
-                            onChange={(e) => setSelectedMonth(e.target.value)}
+                            type="date" 
+                            value={selectedDate}
+                            onChange={(e) => setSelectedDate(e.target.value)}
                             className="bg-transparent border-none text-xs font-bold text-slate-600 focus:outline-none"
                         />
                     </div>
@@ -227,7 +221,7 @@ const OperationsAdminDashboard = () => {
                 <div className="p-8 border-b border-slate-50 flex items-center justify-between">
                     <div>
                         <h2 className="text-xl font-black text-slate-800">Productivity Submissions</h2>
-                        <p className="text-sm text-slate-400 font-medium">Monthly view for {format(new Date(selectedMonth), 'MMMM yyyy')}</p>
+                        <p className="text-sm text-slate-400 font-medium">Daily view for {format(new Date(selectedDate), 'dd MMMM yyyy')}</p>
                     </div>
                 </div>
 

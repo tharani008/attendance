@@ -108,7 +108,9 @@ const UnifiedProductivityReport = () => {
                 limit(10)
             );
             const histSnap = await getDocs(qHist);
-            setHistory(histSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+            // Filter out today's reports from history since they are shown in "Today's Submissions"
+            const histData = histSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(item => item.date !== TODAY);
+            setHistory(histData);
         } catch (e) {
             console.error('Load Error:', e);
             // Don't show error for missing indexes on first load
@@ -125,7 +127,7 @@ const UnifiedProductivityReport = () => {
             attended_students: report.attended_students || 0,
             scheduled_classes: report.scheduled_classes || 0,
             completed_classes: report.completed_classes || 0,
-            dept_hours: report.edu_hours || report.mech_hours || report.civil_hours || 0,
+            dept_hours: report.dept_hours || report.edu_hours || report.mech_hours || report.civil_hours || 0,
             lasak_tech_work: report.lasak_tech_work || '',
             lasak_tech_hours: report.lasak_tech_hours || 0,
             productivity_score: report.productivity_score || 5,
@@ -148,12 +150,17 @@ const UnifiedProductivityReport = () => {
                 ? doc(db, dept.collection, currentReportId)
                 : doc(collection(db, dept.collection));
 
+            const parsedDeptHours = parseFloat(form.dept_hours) || 0;
+            const parsedTechHours = parseFloat(form.lasak_tech_hours) || 0;
+
             const reportData = {
                 ...form,
+                dept_hours: parsedDeptHours,
+                lasak_tech_hours: parsedTechHours,
                 // Map generic dept_hours to specific collection field names for backward compatibility if needed
-                ...(selectedDept === 'IT' ? { edu_hours: form.dept_hours } : {}),
-                ...(selectedDept === 'Mechanical' ? { mech_hours: form.dept_hours } : {}),
-                ...(selectedDept === 'Civil' ? { civil_hours: form.dept_hours } : {}),
+                ...(selectedDept === 'IT' ? { edu_hours: parsedDeptHours } : {}),
+                ...(selectedDept === 'Mechanical' ? { mech_hours: parsedDeptHours } : {}),
+                ...(selectedDept === 'Civil' ? { civil_hours: parsedDeptHours } : {}),
                 employee_id: user.uid,
                 employee_name: user.displayName || user.email.split('@')[0],
                 employee_email: user.email,
@@ -250,7 +257,7 @@ const UnifiedProductivityReport = () => {
                                 <div className="flex gap-3 text-[10px] font-bold text-slate-400">
                                     <span>{sub.attended_students}/{sub.total_students} Std</span>
                                     <span>•</span>
-                                    <span>{sub.edu_hours || sub.mech_hours || sub.civil_hours || 0}h</span>
+                                    <span>{sub.dept_hours || sub.edu_hours || sub.mech_hours || sub.civil_hours || 0}h</span>
                                 </div>
                             </div>
                         ))}
@@ -300,7 +307,7 @@ const UnifiedProductivityReport = () => {
                                     <input 
                                         type="number"
                                         value={form.total_students}
-                                        onChange={(e) => setForm({...form, total_students: parseInt(e.target.value) || 0})}
+                                        onChange={(e) => setForm({...form, total_students: e.target.value === '' ? '' : parseInt(e.target.value) || 0})}
                                         className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:bg-white transition-all font-bold text-slate-700"
                                     />
                                 </div>
@@ -309,7 +316,7 @@ const UnifiedProductivityReport = () => {
                                     <input 
                                         type="number"
                                         value={form.attended_students}
-                                        onChange={(e) => setForm({...form, attended_students: parseInt(e.target.value) || 0})}
+                                        onChange={(e) => setForm({...form, attended_students: e.target.value === '' ? '' : parseInt(e.target.value) || 0})}
                                         className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:bg-white transition-all font-bold text-slate-700"
                                     />
                                 </div>
@@ -319,7 +326,7 @@ const UnifiedProductivityReport = () => {
                                         type="number"
                                         step="0.5"
                                         value={form.dept_hours}
-                                        onChange={(e) => setForm({...form, dept_hours: parseFloat(e.target.value) || 0})}
+                                        onChange={(e) => setForm({...form, dept_hours: e.target.value === '' ? '' : e.target.value})}
                                         className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-sky-500/20 focus:bg-white transition-all font-bold text-slate-700"
                                     />
                                 </div>
@@ -377,7 +384,7 @@ const UnifiedProductivityReport = () => {
                                         type="number"
                                         step="0.5"
                                         value={form.lasak_tech_hours}
-                                        onChange={(e) => setForm({...form, lasak_tech_hours: parseFloat(e.target.value) || 0})}
+                                        onChange={(e) => setForm({...form, lasak_tech_hours: e.target.value === '' ? '' : e.target.value})}
                                         className="w-full px-6 py-4 bg-slate-50 border border-slate-100 rounded-2xl focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:bg-white transition-all font-bold text-slate-700"
                                     />
                                 </div>
@@ -428,18 +435,37 @@ const UnifiedProductivityReport = () => {
                         <div className="absolute top-0 right-0 w-40 h-40 bg-sky-500/20 blur-3xl rounded-full -mr-20 -mt-20 group-hover:bg-sky-500/30 transition-all duration-700"></div>
                         <h3 className="text-xs font-black uppercase tracking-[0.2em] text-sky-400 mb-6">Productivity Summary</h3>
                         <div className="space-y-6">
-                            <div className="flex justify-between items-end">
-                                <p className="text-slate-400 font-bold text-sm">{selectedDept} Hours</p>
-                                <p className="text-2xl font-black">{form.dept_hours}h</p>
-                            </div>
-                            <div className="flex justify-between items-end">
-                                <p className="text-slate-400 font-bold text-sm">Tech Hours</p>
-                                <p className="text-2xl font-black text-amber-400">{form.lasak_tech_hours}h</p>
-                            </div>
-                            <div className="pt-6 border-t border-slate-800 flex justify-between items-end">
-                                <p className="text-white font-black text-sm uppercase">Total Hours</p>
-                                <p className="text-3xl font-black text-sky-400">{form.dept_hours + form.lasak_tech_hours}h</p>
-                            </div>
+                            {(() => {
+                                let deptTotal = 0;
+                                let techTotal = 0;
+                                
+                                todaySubmissions.forEach(sub => {
+                                    if (sub.id !== currentReportId) {
+                                        deptTotal += (sub.dept_hours || sub.edu_hours || sub.mech_hours || sub.civil_hours || 0);
+                                        techTotal += (sub.lasak_tech_hours || 0);
+                                    }
+                                });
+                                
+                                deptTotal += (Number(form.dept_hours) || 0);
+                                techTotal += (Number(form.lasak_tech_hours) || 0);
+                                
+                                return (
+                                    <>
+                                        <div className="flex justify-between items-end">
+                                            <p className="text-slate-400 font-bold text-sm">{selectedDept} Hours</p>
+                                            <p className="text-2xl font-black">{deptTotal}h</p>
+                                        </div>
+                                        <div className="flex justify-between items-end">
+                                            <p className="text-slate-400 font-bold text-sm">Tech Hours</p>
+                                            <p className="text-2xl font-black text-amber-400">{techTotal}h</p>
+                                        </div>
+                                        <div className="pt-6 border-t border-slate-800 flex justify-between items-end">
+                                            <p className="text-white font-black text-sm uppercase">Total Hours Today</p>
+                                            <p className="text-3xl font-black text-sky-400">{deptTotal + techTotal}h</p>
+                                        </div>
+                                    </>
+                                );
+                            })()}
                         </div>
                     </div>
 
@@ -457,7 +483,7 @@ const UnifiedProductivityReport = () => {
                                             <p className="text-[9px] font-black text-slate-400">{item.date}</p>
                                         </div>
                                         <div className="flex gap-2">
-                                            <span className="text-[9px] font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded uppercase">{item.edu_hours || item.mech_hours || item.civil_hours || 0}h</span>
+                                            <span className="text-[9px] font-bold text-sky-600 bg-sky-50 px-2 py-0.5 rounded uppercase">{item.dept_hours || item.edu_hours || item.mech_hours || item.civil_hours || 0}h</span>
                                             <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded uppercase">{item.status}</span>
                                         </div>
                                     </div>

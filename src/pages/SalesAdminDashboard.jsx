@@ -36,58 +36,7 @@ const StatCard = ({ label, value, sub, color = 'sky', icon: Icon }) => {
     );
 };
 
-/* ── inline target editor ── */
-const TargetEditor = ({ employeeId, current, onSaved }) => {
-    const [editing, setEditing] = useState(false);
-    const [val, setVal]         = useState(current);
-    const [saving, setSaving]   = useState(false);
-
-    const save = async () => {
-        setSaving(true);
-        try {
-            const targetId = `${employeeId}_${THIS_MONTH}`;
-            await setDoc(doc(db, 'sales_targets', targetId),
-                { target_amount: parseFloat(val) || 0 },
-                { merge: true }
-            );
-            setEditing(false);
-            onSaved(parseFloat(val) || 0);
-        } catch (e) {
-            alert('Failed to save target: ' + e.message);
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    if (!editing) return (
-        <button
-            onClick={() => setEditing(true)}
-            className="flex items-center gap-1 text-sm font-bold text-slate-700 hover:text-violet-600 transition-colors group"
-        >
-            ₹{(current || 0).toLocaleString('en-IN')}
-            <Pencil size={12} className="opacity-0 group-hover:opacity-100 transition-opacity" />
-        </button>
-    );
-
-    return (
-        <div className="flex items-center gap-1">
-            <span className="text-sm text-slate-400">₹</span>
-            <input
-                autoFocus
-                type="number"
-                value={val}
-                onChange={e => setVal(e.target.value)}
-                className="w-28 px-2 py-1 border-2 border-violet-300 rounded-lg text-sm font-bold focus:outline-none focus:border-violet-500"
-            />
-            <button onClick={save} disabled={saving} className="p-1 bg-emerald-500 text-white rounded-lg hover:bg-emerald-600 disabled:opacity-50">
-                {saving ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
-            </button>
-            <button onClick={() => setEditing(false)} className="p-1 bg-slate-100 text-slate-500 rounded-lg hover:bg-slate-200">
-                <X size={12} />
-            </button>
-        </div>
-    );
-};
+/* Target Editor removed to enforce strict calculation rules */
 
 /* ── main component ── */
 const SalesAdminDashboard = () => {
@@ -140,12 +89,50 @@ const SalesAdminDashboard = () => {
             setEmployees(emps);
             if (emps.length === 0) { setLoading(false); return; }
 
-            /* 2. fetch this month's targets */
-            const tgtIds = emps.map(e => `${e.id}_${THIS_MONTH}`);
+            /* 2. calculate this month's targets enforcing the rule: Base Target + Last Month Pending */
+            const LAST_MONTH = format(subMonths(new Date(), 1), 'yyyy-MM');
             const tgtMap = {};
-            await Promise.all(tgtIds.map(async (tId) => {
-                const snap = await getDoc(doc(db, 'sales_targets', tId));
-                if (snap.exists()) tgtMap[snap.data().employee_id] = { id: snap.id, ...snap.data() };
+            
+            await Promise.all(emps.map(async (emp) => {
+                const baseTarget = Number(emp.monthly_target) || 0;
+                
+                // Get last month's pending
+                let rollover = 0;
+                const lastSnap = await getDoc(doc(db, 'sales_targets', `${emp.id}_${LAST_MONTH}`));
+                if (lastSnap.exists()) {
+                    const ld = lastSnap.data();
+                    rollover = Math.max(0, (Number(ld.target_amount) || 0) - (Number(ld.achieved_amount) || 0));
+                }
+
+                const currentTarget = baseTarget + rollover;
+                const targetId = `${emp.id}_${THIS_MONTH}`;
+                
+                // Get current achieved amount if it exists
+                let achieved = 0;
+                const currSnap = await getDoc(doc(db, 'sales_targets', targetId));
+                if (currSnap.exists()) {
+                    achieved = Number(currSnap.data().achieved_amount) || 0;
+                }
+
+                // Enforce and save the strict rule
+                if (currentTarget > 0 || achieved > 0) {
+                    await setDoc(doc(db, 'sales_targets', targetId), {
+                        employee_id: emp.id,
+                        month: THIS_MONTH,
+                        base_target: baseTarget,
+                        rollover_amount: rollover,
+                        target_amount: currentTarget
+                        // achieved_amount preserved via merge
+                    }, { merge: true });
+                }
+
+                tgtMap[emp.id] = { 
+                    id: targetId, 
+                    target_amount: currentTarget,
+                    achieved_amount: achieved,
+                    rollover_amount: rollover,
+                    base_target: baseTarget
+                };
             }));
             setTargets(tgtMap);
 
@@ -285,6 +272,46 @@ const SalesAdminDashboard = () => {
         window.open(url, '_blank');
     };
 
+    const injectManualPending = async () => {
+        try {
+            setLoading(true);
+            const manualPending = {
+                'manikandan': 765000,
+                'nithish': 195000,
+                'lakshman': 339500
+            };
+            
+            let count = 0;
+            for (const emp of employees) {
+                const nameKey = (emp.name || '').toLowerCase().replace(/\s+/g, '');
+                let pendingAmount = 0;
+                
+                if (nameKey.includes('manikandan')) pendingAmount = manualPending['manikandan'];
+                else if (nameKey.includes('nithish')) pendingAmount = manualPending['nithish'];
+                else if (nameKey.includes('lakshman')) pendingAmount = manualPending['lakshman'];
+                
+                if (pendingAmount > 0) {
+                    const lastMonthId = `${emp.id}_2026-04`;
+                    await setDoc(doc(db, 'sales_targets', lastMonthId), {
+                        employee_id: emp.id,
+                        month: '2026-04',
+                        base_target: pendingAmount,
+                        target_amount: pendingAmount,
+                        achieved_amount: 0,
+                        rollover_amount: 0
+                    }, { merge: true });
+                    count++;
+                }
+            }
+            alert(`Successfully injected April pending balances for ${count} employees!`);
+            await loadAll();
+        } catch (e) {
+            alert('Failed to inject pending: ' + e.message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
     /* ── aggregate totals across all S&M emps ── */
     const allTotals = employees.reduce((acc, emp) => {
         const mt = monthTotals[emp.id] || {};
@@ -334,6 +361,12 @@ const SalesAdminDashboard = () => {
                         className="flex items-center gap-2 text-sm font-bold text-white bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 shadow-md shadow-emerald-200 px-4 py-2 rounded-xl transition-all"
                     >
                         <Download size={15} /> Export Approved
+                    </button>
+                    <button
+                        onClick={injectManualPending}
+                        className="flex items-center gap-2 text-sm font-bold text-white bg-amber-500 hover:bg-amber-600 px-4 py-2 rounded-xl transition-all shadow-md shadow-amber-200"
+                    >
+                        Fix April Pending
                     </button>
                     <button
                         onClick={loadAll}
@@ -453,14 +486,7 @@ const SalesAdminDashboard = () => {
                                     {/* target */}
                                     <div className="flex flex-col min-w-[130px]">
                                         <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Monthly Target</p>
-                                        <TargetEditor
-                                            employeeId={emp.id}
-                                            current={targetAmt}
-                                            onSaved={(v) => setTargets(prev => ({
-                                                ...prev,
-                                                [emp.id]: { ...(prev[emp.id] || {}), target_amount: v }
-                                            }))}
-                                        />
+                                        <p className="text-sm font-bold text-violet-700">₹{(targetAmt || 0).toLocaleString('en-IN')}</p>
                                     </div>
 
                                     {/* achieved */}

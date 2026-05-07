@@ -1,0 +1,29 @@
+
+Windows IP Configuration
+
+
+Unknown adapter OpenVPN Data Channel Offload for Surfshark:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+
+Wireless LAN adapter Local Area Connection* 1:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+
+Wireless LAN adapter Local Area Connection* 2:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+
+Wireless LAN adapter WiFi:
+
+   Connection-specific DNS Suffix  . : 
+   IPv6 Address. . . . . . . . . . . : 2405:201:e015:6133:4c30:69b3:b84d:c5b4
+   Temporary IPv6 Address. . . . . . : 2405:201:e015:6133:41c1:2a09:97fb:5b15
+   Link-local IPv6 Address . . . . . : fe80::2fce:963a:5201:a675%17
+   IPv4 Address. . . . . . . . . . . : 192.168.29.250
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : fe80::f6ca:e7ff:fed8:b1e2%17
+                                       192.168.29.1
