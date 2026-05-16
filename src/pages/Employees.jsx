@@ -86,7 +86,7 @@ const Employees = () => {
         try {
             const submissionData = {
                 name: formData.name,
-                email: formData.email?.toLowerCase(),
+                email: formData.email?.toLowerCase().trim(),
                 device_user_id: formData.device_user_id ? Number(formData.device_user_id) : null,
                 department: formData.department,
                 salary: formData.salary || 0,
