@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0"
 set "NODE_PATH=C:\Program Files\nodejs"
 set "PATH=%NODE_PATH%;%PATH%"
 
@@ -15,10 +16,10 @@ if %errorlevel% neq 0 (
 )
 
 echo [2/3] Starting Backend Server (Fixing Nithish)...
-start "Lasak Backend" cmd /k "set PATH=%NODE_PATH%;%PATH% && npm start"
+start "Lasak Backend" cmd /k "cd /d "%~dp0" && set PATH=%NODE_PATH%;%PATH% && npm start"
 
 echo [3/3] Starting Frontend Dev Server...
-start "Lasak Frontend" cmd /k "set PATH=%NODE_PATH%;%PATH% && npm run dev"
+start "Lasak Frontend" cmd /k "cd /d "%~dp0" && set PATH=%NODE_PATH%;%PATH% && npm run dev"
 
 echo.
 echo ==================================================

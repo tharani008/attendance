@@ -164,6 +164,11 @@ export const calculateEmployeePayroll = (emp, logs, allHolidays, selectedMonth) 
         finalSalary = baseSalary - fullDayDeduction;
     }
 
+    // If the employee didn't come at all, they should not get any salary
+    if (presentDays === 0) {
+        finalSalary = 0;
+    }
+
     const hourlyRate = dailyRate / 8;
     const shortfallDeduction = 0; // Set to 0 to disable Late/Early deductions as requested
     const lunchPenaltyDeduction = 0; // Set to 0 to disable Lunch penalty deductions as requested
@@ -189,6 +194,8 @@ export const calculateEmployeePayroll = (emp, logs, allHolidays, selectedMonth) 
         allowedLeaves,
         chargeableLeaves,
         finalSalary: Math.round(finalSalary),
-        baseSalary
+        baseSalary,
+        totalHolidaysInMonth: holidayDates.size,
+        totalSundaysInMonth: sundaySet.size
     };
 };

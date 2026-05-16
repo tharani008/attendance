@@ -17,8 +17,10 @@ const __dirname = path.dirname(__filename);
 const logFile = path.resolve(__dirname, '../../server_debug.log');
 
 const log = (msg) => {
-    console.log(msg);
-    fs.appendFileSync(logFile, msg + '\n');
+    const timestamp = new Date().toLocaleString();
+    const formattedMsg = `[${timestamp}] ${msg}`;
+    console.log(formattedMsg);
+    fs.appendFileSync(logFile, formattedMsg + '\n');
 };
 
 process.on('uncaughtException', (err) => {
@@ -45,7 +47,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 const app = express();
 app.set('trust proxy', true);
 const PORT = process.env.ADMS_PORT || process.env.PORT || 8081;
-const VERSION = '1.1.0-RESTART-TRIGGER'; // Update version to trigger restart and pick up .env
+const VERSION = '1.1.1-DIAGNOSTIC'; // Track version to verify restart
 
 // Middleware to parse JSON and text/plain bodies
 app.use(bodyParser.json());
@@ -110,6 +112,7 @@ const deviceCommands = new Map();
 const lastPunchTimes = new Map();
 const lastSeenUpdates = new Map(); // Cache to optimize Firestore writes
 const lastSyncQueued = new Map();  // Throttle sync command re-queuing
+const punchTypeCache = new Map();   // Cache today's punch types to avoid DB queries: user_id -> [types]
 const COOLDOWN_MINUTES = 5; // Prevent duplicate punches within 5 minutes
 const SEEN_UPDATE_INTERVAL = 5 * 60 * 1000; // Only update last_seen every 5 minutes
 const SYNC_REQUEUE_INTERVAL_MS = 5 * 60 * 1000; // Only re-queue sync every 5 mins
@@ -528,13 +531,30 @@ app.get('/debug-env', async (req, res) => {
 
 async function findTodayPunches(deviceUserId) {
     const today = new Date().toISOString().split('T')[0];
-    const q = db.collection("attendance_logs")
-        .where("device_user_id", "==", Number(deviceUserId));
-    const snap = await q.get();
-    return snap.docs
-        .map(d => d.data())
-        .filter(data => data && data.timestamp && data.timestamp.startsWith(today))
-        .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+    
+    // Check memory cache first
+    const cacheKey = `${deviceUserId}_${today}`;
+    if (punchTypeCache.has(cacheKey)) {
+        return punchTypeCache.get(cacheKey);
+    }
+
+    try {
+        const q = db.collection("attendance_logs")
+            .where("device_user_id", "==", Number(deviceUserId))
+            .where("timestamp", ">=", today)
+            .where("timestamp", "<=", today + "T23:59:59");
+        
+        const snap = await q.get();
+        const punches = snap.docs
+            .map(d => d.data())
+            .sort((a, b) => a.timestamp.localeCompare(b.timestamp));
+        
+        punchTypeCache.set(cacheKey, punches);
+        return punches;
+    } catch (err) {
+        log(`[DB CACHE ERROR] ${err.message}`);
+        return [];
+    }
 }
 
 // Device Handshake
@@ -548,8 +568,7 @@ app.get(['/iclock/cdata', '/iclock/cdata.aspx'], async (req, res) => {
         const lastSync = lastSyncQueued.get(sn) || 0;
         if (Date.now() - lastSync > SYNC_REQUEUE_INTERVAL_MS) {
             deviceCommands.set(sn, [
-                `C:${Math.floor(Date.now() / 1000)}:DATA UPDATE ATTLOG`,
-                `C:${Math.floor(Date.now() / 1000) + 1}:DATA UPDATE USERDATA`
+                `C:${Math.floor(Date.now() / 1000)}:DATA UPDATE ATTLOG`
             ]);
             lastSyncQueued.set(sn, Date.now());
             log(`[SYNC] Queued log pull for device ${sn}`);
@@ -567,7 +586,8 @@ app.post(['/iclock/cdata', '/iclock/cdata.aspx'], async (req, res) => {
 
     if (req.query.table === 'ATTLOG') {
         const lines = body.split('\n');
-        let count = 0;
+        const punchPromises = [];
+        const sn = req.query.SN || 'DEVICE';
 
         for (const line of lines) {
             if (!line.trim()) continue;
@@ -612,116 +632,87 @@ app.post(['/iclock/cdata', '/iclock/cdata.aspx'], async (req, res) => {
 
                     log(`[DEBUG] Received User: ${deviceUserId}, Time: ${timestamp}, Mode: ${verifyMode}, Status: ${status}`);
 
-                    const sn = req.query.SN || 'DEVICE';
-                    const deviceDoc = await db.collection('devices').doc(sn).get();
-
-                    if (!deviceDoc.exists && sn !== 'DEVICE') {
-                        log(`[REJECTED] Unknown device ${sn}.`);
-                        continue;
-                    }
-
-                    const effectiveBranchId = deviceDoc.exists ? deviceDoc.data().branch_id : null;
-
-                    const empSnap = await db.collection('employees')
-                        .where('device_user_id', '==', deviceUserId)
-                        .get();
-
-                    const matchingEmpDoc = empSnap.docs.find(d => {
-                        const data = d.data();
-                        if (effectiveBranchId) {
-                            return data.branch_id === effectiveBranchId;
-                        }
-                        return true;
-                    });
-
-                    if (!matchingEmpDoc) {
-                        log(`[REJECTED] User ${deviceUserId} not found in database for branch ${effectiveBranchId || 'Unassigned'}.`);
-                        continue;
-                    }
-                    const employee = matchingEmpDoc.data();
-
-                    if (verifyMode === 3) {
-                        log(`[REJECTED] User ${deviceUserId} attempted Password/PIN punch.`);
-                        continue;
-                    }
-
-                    const now = Date.now();
+                    const punchTimeMs = new Date(timestamp.replace(' ', 'T')).getTime();
                     const lastPunch = lastPunchTimes.get(deviceUserId);
-                    if (lastPunch && (now - lastPunch) < (COOLDOWN_MINUTES * 60 * 1000)) {
-                        log(`[IGNORED] User ${deviceUserId} repeated scan too soon.`);
-                        continue;
-                    }
-                    lastPunchTimes.set(deviceUserId, now);
-
-                    const offset = process.env.ADMS_TIMEZONE_OFFSET || '+05:30';
-                    const [offsetHours, offsetMins] = offset.replace('+', '').split(':').map(Number);
-
-                    // Use server time consistently if configured
-                    const useServerTime = process.env.ADMS_USE_SERVER_TIME === 'true';
-                    const referenceDate = useServerTime ? new Date() : new Date(timestamp.replace(' ', 'T') + offset);
-
-                    const curHour = referenceDate.getHours();
-                    const curMin = referenceDate.getMinutes();
-                    // Widen lunch window to 12:45 PM - 2:30 PM
-                    const isLunchTime = (curHour === 13) || (curHour === 14 && curMin === 0);
-
-                    const punches = await findTodayPunches(deviceUserId);
-                    const existingTypes = punches.map(p => p.punch_type);
-
-                    const finalDate = useServerTime ? new Date().toISOString() : referenceDate.toISOString();
-
-                    // Check for exact duplicate timestamp
-                    if (punches.some(p => p.timestamp === finalDate)) {
-                        log(`[IGNORED] User ${deviceUserId} punch at ${finalDate} already exists.`);
+                    if (lastPunch && Math.abs(punchTimeMs - lastPunch) < (COOLDOWN_MINUTES * 60 * 1000)) {
+                        log(`[IGNORED] User ${deviceUserId} repeated scan too soon at ${timestamp}.`);
                         continue;
                     }
 
-                    let punchType = null;
-                    const punchCount = existingTypes.length;
+                    // Wrap DB logic in a promise but we will await all of them to be safe before responding
+                    // but doing them in parallel is much faster
+                    const processPunch = async () => {
+                        const deviceDoc = await db.collection('devices').doc(sn).get();
+                        const effectiveBranchId = deviceDoc.exists ? deviceDoc.data().branch_id : null;
 
-                    if (punchCount === 0) {
-                        punchType = 'check_in';
-                    } else if (punchCount === 1) {
-                        // 2nd punch: Check Out if after 3:00 PM, else Lunch Out
-                        if (curHour >= 15) {
-                            punchType = 'check_out';
-                        } else {
-                            punchType = 'lunch_out';
+                        const empSnap = await db.collection('employees')
+                            .where('device_user_id', '==', deviceUserId)
+                            .get();
+
+                        const matchingEmpDoc = empSnap.docs.find(d => {
+                            const data = d.data();
+                            return effectiveBranchId ? data.branch_id === effectiveBranchId : true;
+                        });
+
+                        if (!matchingEmpDoc) {
+                            log(`[REJECTED] User ${deviceUserId} not found in DB.`);
+                            return false;
                         }
-                    } else if (punchCount === 2) {
-                        // 3rd punch: Check Out if after 4:00 PM, else Lunch In
-                        if (curHour >= 16) {
-                            punchType = 'check_out';
-                        } else {
-                            punchType = 'lunch_in';
+                        
+                        const employee = matchingEmpDoc.data();
+                        const punches = await findTodayPunches(deviceUserId);
+                        
+                        const offset = process.env.ADMS_TIMEZONE_OFFSET || '+05:30';
+                        const [offsetHours, offsetMins] = offset.replace('+', '').split(':').map(Number);
+                        const useServerTime = process.env.ADMS_USE_SERVER_TIME === 'true';
+                        const referenceDate = useServerTime ? new Date() : new Date(timestamp.replace(' ', 'T') + offset);
+                        const finalDate = useServerTime ? new Date().toISOString() : referenceDate.toISOString();
+
+                        if (punches.some(p => p.timestamp === finalDate)) {
+                            return false;
                         }
-                    } else {
-                        // 4th or more punch is always Check Out
-                        punchType = 'check_out';
-                    }
 
-                    if (!punchType) {
-                        log(`[IGNORED] User ${deviceUserId} already has all relevant punches.`);
-                        continue;
-                    }
+                        let punchType = null;
+                        const punchCount = punches.length;
+                        const curHour = referenceDate.getHours();
 
-                    await db.collection('attendance_logs').add({
-                        device_user_id: deviceUserId,
-                        timestamp: finalDate,
-                        punch_type: punchType,
-                        verify_mode: verifyMode,
-                        branch_id: employee.branch_id,
-                        device_sn: sn
-                    });
+                        if (punchCount === 0) punchType = 'check_in';
+                        else if (punchCount === 1) punchType = (curHour >= 15) ? 'check_out' : 'lunch_out';
+                        else if (punchCount === 2) punchType = (curHour >= 16) ? 'check_out' : 'lunch_in';
+                        else punchType = 'check_out';
 
-                    log(`[SUCCESS] User ${deviceUserId} punch recorded (${punchType}).`);
-                    count++;
+                        if (!punchType) return false;
+
+                        await db.collection('attendance_logs').add({
+                            device_user_id: deviceUserId,
+                            timestamp: finalDate,
+                            punch_type: punchType,
+                            verify_mode: verifyMode,
+                            branch_id: employee.branch_id,
+                            device_sn: sn
+                        });
+
+                        // Update cache
+                        const cacheKey = `${deviceUserId}_${finalDate.split('T')[0]}`;
+                        const currentCached = punchTypeCache.get(cacheKey) || [];
+                        currentCached.push({ timestamp: finalDate, punch_type: punchType });
+                        punchTypeCache.set(cacheKey, currentCached);
+                        
+                        lastPunchTimes.set(deviceUserId, punchTimeMs);
+                        log(`[SUCCESS] User ${deviceUserId} punch recorded (${punchType}).`);
+                        return true;
+                    };
+
+                    punchPromises.push(processPunch());
                 }
             } catch (err) {
                 log(`[ERROR] Processing line failed: ${err.message}`);
             }
         }
-        res.send(`OK: ${count}`);
+
+        const results = await Promise.all(punchPromises);
+        const successCount = results.filter(r => r === true).length;
+        res.send(`OK: ${successCount}`);
     } else if (req.query.table === 'USER') {
         const lines = req.body.split('\n');
         let count = 0;
@@ -835,7 +826,23 @@ app.get(/.*/, (req, res) => {
     res.sendFile(path.join(__dirname, '../../dist/index.html'));
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-    log(`ADMS Push Server ${VERSION} (Firebase) running on port ${PORT}`);
+
+
+const server = app.listen(PORT, () => {
+    const addr = server.address();
+    const bind = typeof addr === 'string' ? 'pipe ' + addr : 'port ' + addr.port;
+    log(`ADMS Push Server ${VERSION} (Firebase) successfully listening on ${bind}`);
 });
+
+server.on('error', (err) => {
+    log(`[SERVER ERROR] ${err.stack || err.message}`);
+    process.exit(1);
+});
+
+// Frequent Heartbeat for debugging
+setInterval(() => {
+    log(`[HEARTBEAT] Server is active`);
+}, 10 * 1000); // Every 10 seconds
+
+
 

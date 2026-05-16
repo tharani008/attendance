@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0"
 set "PATH=C:\Windows\System32;C:\Windows\System32\Wbem;C:\Windows\System32\WindowsPowerShell\v1.0;C:\Program Files\nodejs;%PATH%"
 color 0B
 

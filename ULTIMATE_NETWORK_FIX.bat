@@ -30,8 +30,8 @@ echo Firewall rules aggressively applied!
 echo.
 
 echo [3/3] Checking if the Biometric Machine is reachable...
-echo Pinging 192.168.29.121 (This may take 5 seconds)
-ping -n 4 192.168.29.121
+echo Pinging 192.168.29.215 (This may take 5 seconds)
+ping -n 4 192.168.29.215
 echo.
 
 echo =======================================================

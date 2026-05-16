@@ -1,9 +1,41 @@
 
-Pinging 192.168.29.121 with 32 bytes of data:
+Pinging 192.168.29.215 with 32 bytes of data:
 Reply from 192.168.29.250: Destination host unreachable.
 Reply from 192.168.29.250: Destination host unreachable.
 Reply from 192.168.29.250: Destination host unreachable.
 Reply from 192.168.29.250: Destination host unreachable.
 
-Ping statistics for 192.168.29.121:
+Ping statistics for 192.168.29.215:
     Packets: Sent = 4, Received = 4, Lost = 0 (0% loss),
+ 
+--- IP Configuration --- 
+
+Windows IP Configuration
+
+
+Unknown adapter OpenVPN Data Channel Offload for Surfshark:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+
+Wireless LAN adapter Local Area Connection* 1:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+
+Wireless LAN adapter Local Area Connection* 2:
+
+   Media State . . . . . . . . . . . : Media disconnected
+   Connection-specific DNS Suffix  . : 
+
+Wireless LAN adapter WiFi:
+
+   Connection-specific DNS Suffix  . : 
+   Link-local IPv6 Address . . . . . : fe80::2fce:963a:5201:a675%17
+   IPv4 Address. . . . . . . . . . . : 192.168.29.250
+   Subnet Mask . . . . . . . . . . . : 255.255.255.0
+   Default Gateway . . . . . . . . . : 192.168.29.1
+ 
+--- Listening Ports (8081) --- 
+  TCP    0.0.0.0:8081           0.0.0.0:0              LISTENING       20956
+  TCP    [::]:8081              [::]:0                 LISTENING       20956

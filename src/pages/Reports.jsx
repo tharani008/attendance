@@ -84,6 +84,15 @@ const Reports = () => {
                 }).sort((a, b) => b.Date.localeCompare(a.Date) || a.Employee.localeCompare(b.Employee));
 
                 fileName = `attendance_summary_${dateRange.start}_to_${dateRange.end}.csv`;
+                
+                const totalDays = Object.keys(grouped).length;
+                const uniqueEmployees = new Set(data.map(d => d.Employee)).size;
+                
+                downloadCSV(data, fileName, 'DAILY ATTENDANCE REPORT', {
+                    "Total Unique Employees": uniqueEmployees,
+                    "Total Punch Records": data.length
+                });
+                return;
             } else if (reportType === 'productivity') {
                 // Fetch from all department collections
                 const collections = ['it_daily_reports', 'mechanical_daily_reports', 'civil_daily_reports'];
@@ -115,6 +124,17 @@ const Reports = () => {
                 })).sort((a, b) => b.Date.localeCompare(a.Date));
                 
                 fileName = `productivity_report_${dateRange.start}_to_${dateRange.end}.csv`;
+                
+                const totalReports = data.length;
+                const totalHours = data.reduce((sum, row) => sum + (row['Total Hours'] || 0), 0);
+                const avgScore = totalReports > 0 ? (data.reduce((sum, row) => sum + (row.Score || 0), 0) / totalReports).toFixed(1) : 0;
+                
+                downloadCSV(data, fileName, 'DAILY PRODUCTIVITY REPORT', {
+                    "Total Reports Submitted": totalReports,
+                    "Total Hours Logged": totalHours.toFixed(2),
+                    "Average Score": avgScore
+                });
+                return;
             } else {
                 let constraints = [where('from_date', '>=', dateRange.start), where('from_date', '<=', dateRange.end)];
                 const leavesSnap = await getDocs(query(collection(db, 'leave_requests'), ...constraints));
@@ -135,9 +155,13 @@ const Reports = () => {
                     Reason: l.reason, Status: l.status
                 }));
                 fileName = `leave_report_${dateRange.start}_to_${dateRange.end}.csv`;
+                
+                downloadCSV(data, fileName, 'LEAVE REQUESTS REPORT', {
+                    "Total Requests": data.length
+                });
+                return;
             }
 
-            downloadCSV(data, fileName);
         } catch (error) {
             console.error('Error generating report:', error);
             alert('Error generating report');
@@ -146,11 +170,29 @@ const Reports = () => {
         }
     };
 
-    const downloadCSV = (data, fileName) => {
+    const downloadCSV = (data, fileName, reportTitle, summaryStats = {}) => {
         if (!data.length) { alert('No data to export'); return; }
+        
+        let csvContent = `"${reportTitle.toUpperCase()} TEMPLATE"\n`;
+        csvContent += `"Date Range:","${dateRange.start} to ${dateRange.end}","","Generated On:","${new Date().toLocaleDateString()}"\n`;
+        
+        const statKeys = Object.keys(summaryStats);
+        for (let i = 0; i < statKeys.length; i++) {
+            csvContent += `"${statKeys[i]}:","${summaryStats[statKeys[i]]}"\n`;
+        }
+        
+        csvContent += `\n`; // Empty row to separate summary from table
+        
         const headers = Object.keys(data[0]);
-        const csvContent = [headers.join(','), ...data.map(row => headers.map(f => JSON.stringify(row[f])).join(','))].join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        csvContent += [headers.join(','), ...data.map(row => headers.map(f => {
+            let val = row[f];
+            if (val === null || val === undefined) val = '';
+            return `"${String(val).replace(/"/g, '""')}"`;
+        }).join(','))].join('\n');
+        
+        // Add BOM for Excel UTF-8 encoding
+        const bom = '\uFEFF';
+        const blob = new Blob([bom + csvContent], { type: 'text/csv;charset=utf-8;' });
         const link = document.createElement('a');
         const url = URL.createObjectURL(blob);
         link.setAttribute('href', url); link.setAttribute('download', fileName);
