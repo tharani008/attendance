@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0"
 echo ===================================================
 echo Syncing all updates to GitHub (Bypassing System Path)...
 echo ===================================================

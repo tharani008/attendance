@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0"
 echo ===================================================
 echo Syncing Staff Documents & E-Sign Feature to GitHub...
 echo ===================================================
