@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Users, LogOut, ClipboardList, Calendar, BarChart, BarChart2, DollarSign, Clock, Monitor, MapPin, TrendingUp, Menu, X, Code, Settings, Hammer, Compass, BookOpen } from 'lucide-react';
+import { LayoutDashboard, Users, LogOut, ClipboardList, Calendar, BarChart, BarChart2, DollarSign, Clock, Monitor, MapPin, TrendingUp, Menu, X, Code, Settings, Hammer, Compass, BookOpen, FileText } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useAuth } from '../lib/auth';
 
@@ -15,6 +15,8 @@ const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
     const links = isAdminView ? [
         { path: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
         { path: '/admin/employees', icon: Users, label: 'Employees' },
+        ...(role === 'admin' || role === 'superadmin' ? [{ path: '/admin/candidates', icon: Users, label: 'Candidates' }] : []),
+        ...(role === 'admin' || role === 'superadmin' || role === 'branch_admin' || role === 'manager' ? [{ path: '/admin/documents', icon: FileText, label: 'Staff Documents' }] : []),
         { path: '/admin/attendance', icon: ClipboardList, label: 'Attendance' },
         { path: '/admin/leaves', icon: Calendar, label: 'Leaves' },
         { path: '/admin/permissions', icon: Clock, label: 'Permissions' },
@@ -35,6 +37,7 @@ const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
         { path: '/employee/leaves', icon: Calendar, label: 'My Leaves' },
         { path: '/employee/permissions', icon: Clock, label: 'My Permissions' },
         { path: '/employee/holidays', icon: Calendar, label: 'Holidays' },
+        { path: '/employee/documents', icon: FileText, label: 'My Documents' },
         ...(isSalesMarketing ? [{ path: '/employee/sales-report', icon: TrendingUp, label: 'Sales Report' }] : []),
         
         // Productivity Tracker (Consolidated)

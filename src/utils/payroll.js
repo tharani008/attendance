@@ -150,18 +150,31 @@ export const calculateEmployeePayroll = (emp, logs, allHolidays, selectedMonth) 
     });
 
     const rawAbsent = Math.max(0, totalDaysInMonth - presentDays);
-    const realAbsentDays = Math.max(0, rawAbsent - holidaysNotWorked - sundaysNotWorked);
+    let realAbsentDays = 0;
     const allowedLeaves = Number(emp.allowed_leaves) || 0;
-    const chargeableLeaves = Math.max(0, realAbsentDays - allowedLeaves);
+    let chargeableLeaves = 0;
 
     let dailyRate = 0;
     if (emp.salary_type === 'Daily') {
         finalSalary = baseSalary * presentDays;
         dailyRate = baseSalary;
+        realAbsentDays = Math.max(0, totalDaysInMonth - presentDays);
     } else {
         dailyRate = baseSalary / totalDaysInMonth;
-        const fullDayDeduction = chargeableLeaves * dailyRate;
-        finalSalary = baseSalary - fullDayDeduction;
+        
+        // If they only work a few days (5 days or less), they get strictly paid for the days they actually worked (plus allowed leaves).
+        // Sundays and Holidays are not paid during their absent periods.
+        if (presentDays <= 5 && presentDays > 0) {
+            realAbsentDays = totalDaysInMonth - presentDays;
+            chargeableLeaves = Math.max(0, realAbsentDays - allowedLeaves);
+            const fullDayDeduction = chargeableLeaves * dailyRate;
+            finalSalary = baseSalary - fullDayDeduction;
+        } else {
+            realAbsentDays = Math.max(0, rawAbsent - holidaysNotWorked - sundaysNotWorked);
+            chargeableLeaves = Math.max(0, realAbsentDays - allowedLeaves);
+            const fullDayDeduction = chargeableLeaves * dailyRate;
+            finalSalary = baseSalary - fullDayDeduction;
+        }
     }
 
     // If the employee didn't come at all, they should not get any salary

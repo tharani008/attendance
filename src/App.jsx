@@ -28,6 +28,9 @@ const ITReport = lazy(() => import('./pages/ITReport'));
 const MechanicalReport = lazy(() => import('./pages/MechanicalReport'));
 const CivilReport = lazy(() => import('./pages/CivilReport'));
 const OperationsAdminDashboard = lazy(() => import('./pages/OperationsAdminDashboard'));
+const StaffDocuments = lazy(() => import('./pages/StaffDocuments'));
+const CandidatePortal = lazy(() => import('./pages/CandidatePortal'));
+const AdminCandidates = lazy(() => import('./pages/AdminCandidates'));
 
 // Loading fallback component
 const PageLoader = () => (
@@ -81,6 +84,7 @@ function App() {
           <Suspense fallback={<PageLoader />}>
             <Routes>
               <Route path="/login" element={<Login />} />
+              <Route path="/apply" element={<CandidatePortal />} />
 
               {/* Admin Routes */}
               <Route path="/admin" element={
@@ -102,6 +106,8 @@ function App() {
                 <Route path="reports" element={<Reports />} />
                 <Route path="sales" element={<SalesAdminDashboard />} />
                 <Route path="operations" element={<OperationsAdminDashboard />} />
+                <Route path="documents" element={<StaffDocuments />} />
+                <Route path="candidates" element={<AdminCandidates />} />
 
                 <Route path="payroll" element={<Payroll />} />
                 <Route index element={<Navigate to="dashboard" replace />} />
@@ -118,6 +124,7 @@ function App() {
                 <Route path="leaves" element={<Leaves />} />
                 <Route path="permissions" element={<Permissions />} />
                 <Route path="holidays" element={<EmployeeHolidays />} />
+                <Route path="documents" element={<StaffDocuments />} />
                 <Route path="sales-report" element={<SalesReport />} />
                 <Route path="it-report" element={<UnifiedProductivityReport />} />
                 <Route path="mechanical-report" element={<UnifiedProductivityReport />} />
