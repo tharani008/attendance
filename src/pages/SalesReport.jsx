@@ -11,7 +11,7 @@ import {
 import {
     Target, Phone, PhoneCall, Users, TrendingUp, IndianRupee,
     CheckCircle, AlertCircle, ChevronDown, ChevronUp, Loader2,
-    BarChart2, Plus, Save, RefreshCw, Download, Calendar
+    BarChart2, Plus, Save, RefreshCw, Download, Calendar, Clock
 } from 'lucide-react';
 
 /* ─── helpers ─────────────────────────────────────────────── */
@@ -21,9 +21,9 @@ const THIS_MONTH = format(new Date(), 'yyyy-MM');
 const fieldConfig = [
     { key: 'daily_calls',           label: 'Daily Calls',              icon: Phone,         color: 'sky',    desc: 'Total calls made today' },
     { key: 'connected_calls',       label: 'Connected Calls',          icon: PhoneCall,     color: 'indigo', desc: 'Calls successfully connected' },
-    { key: 'prospects',             label: 'Prospects',                icon: Users,         color: 'violet', desc: 'Potential leads identified' },
-    { key: 'expected_conversions',  label: 'Expected Conversions',     icon: TrendingUp,    color: 'emerald',desc: 'Predicted successful deals' },
-    { key: 'conversion_value',      label: "Today's Conversion Value", icon: IndianRupee,   color: 'rose',   desc: 'Amount collected/achieved today', isCurrency: true },
+    { key: 'prospects',             label: 'Demo Booked',              icon: Users,         color: 'violet', desc: 'Total demos booked today' },
+    { key: 'expected_conversions',  label: 'Demo Connected',           icon: TrendingUp,    color: 'emerald',desc: 'Total demos successfully connected today' },
+    { key: 'conversion_value',      label: "Today's Talktime (mins)",  icon: Clock,         color: 'rose',   desc: 'Total talk time today in minutes' },
 ];
 
 const colorMap = {
@@ -39,7 +39,7 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
     const { user, role, department } = useAuth();
     const employeeId = propEmployeeId || user?.uid;
     const isAuthorized = role === 'superadmin' || role === 'admin' || role === 'manager' || role === 'branch_admin' || 
-                         ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(department);
+                         ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing', 'Sales and Executive Manager', 'Sales & Executive Manager', 'Sales and Executive', 'Sales & Executive', 'Sales and Marketing Manager', 'Sales & Marketing Manager'].includes(department);
 
     /* state */
     const [employee, setEmployee]           = useState(null);
@@ -55,11 +55,20 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
 
     /* form values */
     const [form, setForm] = useState({
-        daily_calls: '',
-        connected_calls: '',
-        prospects: '',
-        expected_conversions: '',
-        conversion_value: '',
+        morning: {
+            daily_calls: '',
+            connected_calls: '',
+            prospects: '',
+            expected_conversions: '',
+            conversion_value: '',
+        },
+        afternoon: {
+            daily_calls: '',
+            connected_calls: '',
+            prospects: '',
+            expected_conversions: '',
+            conversion_value: '',
+        }
     });
 
     /* ── fetch employee + current month target + today's report ── */
@@ -115,11 +124,25 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
                 const rd = reportSnap.data();
                 setTodayReport({ id: reportSnap.id, ...rd });
                 setForm({
-                    daily_calls:          rd.daily_calls          ?? '',
-                    connected_calls:      rd.connected_calls      ?? '',
-                    prospects:            rd.prospects            ?? '',
-                    expected_conversions: rd.expected_conversions ?? '',
-                    conversion_value:     rd.conversion_value     ?? '',
+                    morning: rd.morning || {
+                        daily_calls:          rd.daily_calls          ?? '',
+                        connected_calls:      rd.connected_calls      ?? '',
+                        prospects:            rd.prospects            ?? '',
+                        expected_conversions: rd.expected_conversions ?? '',
+                        conversion_value:     rd.conversion_value     ?? '',
+                    },
+                    afternoon: rd.afternoon || {
+                        daily_calls: '',
+                        connected_calls: '',
+                        prospects: '',
+                        expected_conversions: '',
+                        conversion_value: '',
+                    }
+                });
+            } else {
+                setForm({
+                    morning: { daily_calls: '', connected_calls: '', prospects: '', expected_conversions: '', conversion_value: '' },
+                    afternoon: { daily_calls: '', connected_calls: '', prospects: '', expected_conversions: '', conversion_value: '' },
                 });
             }
         } catch (e) {
@@ -137,19 +160,52 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
         setSaved(false);
         setError('');
         try {
-            const convVal = parseFloat(form.conversion_value) || 0;
             const reportId = `${employeeId}_${TODAY}`;
+            const m = form.morning;
+            const a = form.afternoon;
+            
+            const mCalls = parseInt(m.daily_calls) || 0;
+            const mConnected = parseInt(m.connected_calls) || 0;
+            const mProspects = parseInt(m.prospects) || 0;
+            const mExpected = parseInt(m.expected_conversions) || 0;
+            const mVal = parseFloat(m.conversion_value) || 0;
+
+            const aCalls = parseInt(a.daily_calls) || 0;
+            const aConnected = parseInt(a.connected_calls) || 0;
+            const aProspects = parseInt(a.prospects) || 0;
+            const aExpected = parseInt(a.expected_conversions) || 0;
+            const aVal = parseFloat(a.conversion_value) || 0;
+
+            const totalCalls = mCalls + aCalls;
+            const totalConnected = mConnected + aConnected;
+            const totalProspects = mProspects + aProspects;
+            const totalExpected = mExpected + aExpected;
+            const totalVal = mVal + aVal;
 
             /* upsert daily report */
             const reportData = {
                 employee_id:          employeeId,
                 date:                 TODAY,
                 month:                THIS_MONTH,
-                daily_calls:          parseInt(form.daily_calls) || 0,
-                connected_calls:      parseInt(form.connected_calls) || 0,
-                prospects:            parseInt(form.prospects) || 0,
-                expected_conversions: parseInt(form.expected_conversions) || 0,
-                conversion_value:     convVal,
+                morning: {
+                    daily_calls: mCalls,
+                    connected_calls: mConnected,
+                    prospects: mProspects,
+                    expected_conversions: mExpected,
+                    conversion_value: mVal
+                },
+                afternoon: {
+                    daily_calls: aCalls,
+                    connected_calls: aConnected,
+                    prospects: aProspects,
+                    expected_conversions: aExpected,
+                    conversion_value: aVal
+                },
+                daily_calls:          totalCalls,
+                connected_calls:      totalConnected,
+                prospects:            totalProspects,
+                expected_conversions: totalExpected,
+                conversion_value:     totalVal,
                 updated_at:           new Date().toISOString(),
                 submitted_by:         user?.uid,
                 status:               'Pending',
@@ -193,7 +249,7 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
             return;
         }
 
-        let csv = 'Date,Calls,Connected,Prospects,Expected Conversions,Value (Rs)\n';
+        let csv = 'Date,Calls,Connected,Demo Booked,Demo Connected,Talktime (mins)\n';
         approved.sort((a,b) => a.date.localeCompare(b.date)).forEach(r => {
             csv += `"${r.date}",${r.daily_calls || 0},${r.connected_calls || 0},${r.prospects || 0},${r.expected_conversions || 0},${r.conversion_value || 0}\n`;
         });
@@ -272,17 +328,17 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
                     <div className="flex items-center justify-between mb-4">
                         <div>
                             <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest mb-1">Monthly Target — {format(new Date(), 'MMMM yyyy')}</p>
-                            <p className="text-3xl font-black text-white">₹{targetAmount.toLocaleString('en-IN')}</p>
+                            <p className="text-3xl font-black text-white">{targetAmount.toLocaleString('en-IN')} mins</p>
                             {rolloverAmount > 0 && (
                                 <p className="text-xs text-amber-400 font-semibold mt-1 flex items-center gap-1">
                                     <RefreshCw size={11} />
-                                    Includes ₹{rolloverAmount.toLocaleString('en-IN')} rolled over from last month
+                                    Includes {rolloverAmount.toLocaleString('en-IN')} mins rolled over from last month
                                 </p>
                             )}
                         </div>
                         <div className="text-right">
                             <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest mb-1">Achieved</p>
-                            <p className="text-3xl font-black text-emerald-400">₹{achievedAmount.toLocaleString('en-IN')}</p>
+                            <p className="text-3xl font-black text-emerald-400">{achievedAmount.toLocaleString('en-IN')} mins</p>
                         </div>
                     </div>
 
@@ -299,7 +355,7 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
                         <div className="text-right">
                             <p className="text-[10px] text-slate-400 uppercase font-bold tracking-widest">Remaining Balance</p>
                             <p className={`text-lg font-black ${remaining === 0 ? 'text-emerald-400' : 'text-rose-400'}`}>
-                                ₹{remaining.toLocaleString('en-IN')}
+                                {remaining.toLocaleString('en-IN')} mins
                             </p>
                         </div>
                     </div>
@@ -323,33 +379,92 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
                         )}
                     </div>
 
-                    <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        {fieldConfig.map(({ key, label, icon: Icon, color, desc, isCurrency }) => {
-                            const c = colorMap[color];
-                            return (
-                                <div key={key} className={`p-4 rounded-xl border ${c.bg} ${c.border}`}>
-                                    <label className="flex items-center gap-2 mb-2">
-                                        <Icon size={14} className={c.icon} />
-                                        <span className="text-xs font-bold text-slate-600 uppercase tracking-wider">{label}</span>
-                                    </label>
-                                    <p className="text-[10px] text-slate-400 mb-2">{desc}</p>
-                                    <div className="relative">
-                                        {isCurrency && (
-                                            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-sm">₹</span>
-                                        )}
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            step={isCurrency ? '0.01' : '1'}
-                                            value={form[key]}
-                                            onChange={e => setForm(prev => ({ ...prev, [key]: e.target.value }))}
-                                            placeholder="0"
-                                            className={`w-full ${isCurrency ? 'pl-7' : 'pl-3'} pr-3 py-2.5 rounded-lg border border-white bg-white/80 text-slate-800 font-bold text-sm focus:outline-none focus:ring-2 ${c.ring} transition-all`}
-                                        />
-                                    </div>
+                    <div className="p-6 grid grid-cols-1 lg:grid-cols-2 gap-6 bg-slate-50/50">
+                        {/* ─── Morning Session ─── */}
+                        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                            <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-violet-600 font-bold">
+                                <Clock size={16} />
+                                <h4 className="text-sm font-black text-slate-800">Morning Session (9:00 AM - 1:30 PM)</h4>
+                            </div>
+                            <div className="space-y-4">
+                                {fieldConfig.map(({ key, label, icon: Icon, color, desc }) => {
+                                    const c = colorMap[color];
+                                    return (
+                                        <div key={`m_${key}`} className="p-3 rounded-xl border border-slate-100 bg-slate-50/30">
+                                            <label className="flex items-center gap-2 mb-1">
+                                                <Icon size={13} className={c.icon} />
+                                                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">{label}</span>
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                value={form.morning[key]}
+                                                onChange={e => setForm(prev => ({
+                                                    ...prev,
+                                                    morning: { ...prev.morning, [key]: e.target.value }
+                                                }))}
+                                                placeholder="0"
+                                                className={`w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-800 font-bold text-sm focus:outline-none focus:ring-2 ${c.ring} transition-all`}
+                                            />
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+
+                        {/* ─── Afternoon Session ─── */}
+                        <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-4">
+                            <div className="flex items-center gap-2 pb-3 border-b border-slate-100 text-indigo-600 font-bold">
+                                <Clock size={16} />
+                                <h4 className="text-sm font-black text-slate-800">Afternoon Session (1:30 PM - 6:00 PM)</h4>
+                            </div>
+                            <div className="space-y-4">
+                                {fieldConfig.map(({ key, label, icon: Icon, color, desc }) => {
+                                    const c = colorMap[color];
+                                    return (
+                                        <div key={`a_${key}`} className="p-3 rounded-xl border border-slate-100 bg-slate-50/30">
+                                            <label className="flex items-center gap-2 mb-1">
+                                                <Icon size={13} className={c.icon} />
+                                                <span className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">{label}</span>
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                value={form.afternoon[key]}
+                                                onChange={e => setForm(prev => ({
+                                                    ...prev,
+                                                    afternoon: { ...prev.afternoon, [key]: e.target.value }
+                                                }))}
+                                                placeholder="0"
+                                                className={`w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-slate-800 font-bold text-sm focus:outline-none focus:ring-2 ${c.ring} transition-all`}
+                                            />
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Aggregated Totals Bar */}
+                    <div className="mx-6 my-4 p-4 bg-gradient-to-r from-violet-50 to-indigo-50 rounded-2xl border border-violet-100 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                        <div>
+                            <h4 className="text-xs font-bold text-violet-800 uppercase tracking-wider">Today's Aggregated Totals</h4>
+                            <p className="text-[10px] text-violet-500">Auto-calculated sum of Morning + Afternoon sessions</p>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 flex-1 md:max-w-xl">
+                            {[
+                                { label: 'Calls', val: (parseInt(form.morning.daily_calls) || 0) + (parseInt(form.afternoon.daily_calls) || 0), color: 'text-sky-600' },
+                                { label: 'Connected', val: (parseInt(form.morning.connected_calls) || 0) + (parseInt(form.afternoon.connected_calls) || 0), color: 'text-indigo-600' },
+                                { label: 'Demos Booked', val: (parseInt(form.morning.prospects) || 0) + (parseInt(form.afternoon.prospects) || 0), color: 'text-violet-600' },
+                                { label: 'Demos Conn.', val: (parseInt(form.morning.expected_conversions) || 0) + (parseInt(form.afternoon.expected_conversions) || 0), color: 'text-emerald-600' },
+                                { label: 'Talktime', val: `${(parseFloat(form.morning.conversion_value) || 0) + (parseFloat(form.afternoon.conversion_value) || 0)} mins`, color: 'text-rose-600' },
+                            ].map(({ label, val, color }) => (
+                                <div key={label} className="bg-white p-2.5 rounded-xl border border-violet-100/50 text-center shadow-sm">
+                                    <p className="text-[8px] font-bold uppercase text-slate-400">{label}</p>
+                                    <p className={`text-sm font-black ${color} mt-0.5`}>{val}</p>
                                 </div>
-                            );
-                        })}
+                            ))}
+                        </div>
                     </div>
 
                     {/* errors / success */}
@@ -405,9 +520,9 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
                                         <th className="p-4 border-b border-slate-100">Date</th>
                                         <th className="p-4 border-b border-slate-100">Calls</th>
                                         <th className="p-4 border-b border-slate-100">Connected</th>
-                                        <th className="p-4 border-b border-slate-100">Prospects</th>
-                                        <th className="p-4 border-b border-slate-100">Exp. Conv.</th>
-                                        <th className="p-4 border-b border-slate-100">Value (₹)</th>
+                                        <th className="p-4 border-b border-slate-100">Demo Booked</th>
+                                        <th className="p-4 border-b border-slate-100">Demo Connected</th>
+                                        <th className="p-4 border-b border-slate-100">Talktime (mins)</th>
                                         <th className="p-4 border-b border-slate-100">Status</th>
                                     </tr>
                                 </thead>
@@ -419,7 +534,7 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
                                             <td className="p-4 text-indigo-600 font-semibold">{r.connected_calls ?? '-'}</td>
                                             <td className="p-4 text-violet-600 font-semibold">{r.prospects ?? '-'}</td>
                                             <td className="p-4 text-emerald-600 font-semibold">{r.expected_conversions ?? '-'}</td>
-                                            <td className="p-4 text-rose-600 font-bold">₹{(r.conversion_value || 0).toLocaleString('en-IN')}</td>
+                                            <td className="p-4 text-rose-600 font-bold">{(r.conversion_value || 0).toLocaleString('en-IN')}</td>
                                             <td className="p-4 font-bold text-xs">{r.status === 'Approved' ? <span className="text-emerald-600">Approved</span> : <span className="text-amber-500 bg-amber-50 px-2 py-1 rounded-full border border-amber-100">Pending</span>}</td>
                                         </tr>
                                     ))}
@@ -431,7 +546,7 @@ const SalesReport = ({ employeeId: propEmployeeId, readOnly = false }) => {
                                         <td className="p-4 text-indigo-700">{history.reduce((s, r) => s + (r.connected_calls || 0), 0)}</td>
                                         <td className="p-4 text-violet-700">{history.reduce((s, r) => s + (r.prospects || 0), 0)}</td>
                                         <td className="p-4 text-emerald-700">{history.reduce((s, r) => s + (r.expected_conversions || 0), 0)}</td>
-                                        <td className="p-4 text-rose-700">₹{history.reduce((s, r) => s + (r.conversion_value || 0), 0).toLocaleString('en-IN')}</td>
+                                        <td className="p-4 text-rose-700">{history.reduce((s, r) => s + (r.conversion_value || 0), 0).toLocaleString('en-IN')} mins</td>
                                         <td className="p-4"></td>
                                     </tr>
                                 </tfoot>

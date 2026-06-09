@@ -18,7 +18,7 @@ IF NOT EXIST %GIT_BIN% (
 )
 
 %GIT_BIN% add .
-%GIT_BIN% commit -m "feat: updated sales target rollover logic and productivity dashboard"
+%GIT_BIN% commit -m "feat: updated daily rate salary calculations and fixed production HTTPS fetch issues"
 %GIT_BIN% push origin main
 
 echo ===================================================

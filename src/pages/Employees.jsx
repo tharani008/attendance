@@ -302,75 +302,85 @@ const Employees = () => {
                                         <input type="text" name="rfid" value={formData.rfid || ''} onChange={handleInputChange} placeholder="e.g. 0012345678" className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
                                     </div>
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50/50 p-4 rounded-xl border border-slate-100">
-                                    <div>
-                                        <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Department</label>
-                                        <input type="text" name="department" value={formData.department} onChange={handleInputChange} className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" required />
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-bold text-sky-700 uppercase tracking-wider mb-1">Portal Role Access</label>
-                                        <select name="role" value={formData.role || 'employee'} onChange={handleInputChange} className="w-full px-4 py-2 border-2 border-sky-100 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium">
-                                            <option value="employee">Employee (Personal Access)</option>
-                                            <option value="manager">Manager (Read Attendance)</option>
-                                            <option value="branch_admin">Branch Admin (Manage Branch)</option>
-                                            
-                                            {currentUserRole === 'superadmin' ? (
-                                                <>
-                                                    <option value="admin">Admin (Full Access)</option>
-                                                    <option value="superadmin">Superadmin (All Permissions)</option>
-                                                </>
-                                            ) : (
-                                                /* Non-superadmins cannot assign Admin/Superadmin roles */
-                                                (formData.role === 'admin' || formData.role === 'superadmin') && (
-                                                    <option value={formData.role} disabled>
-                                                        {formData.role === 'admin' ? 'Admin (Locked)' : 'Superadmin (Locked)'}
-                                                    </option>
-                                                )
-                                            )}
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label className="block text-xs font-bold text-sky-700 uppercase tracking-wider mb-1">Assigned Branch</label>
-                                        <select name="branch_id" value={formData.branch_id || ''} onChange={handleInputChange} className="w-full px-4 py-2 border-2 border-sky-100 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium">
-                                            <option value="">No Branch / Global</option>
-                                            {Object.entries(branches).map(([id, name]) => (
-                                                <option key={id} value={id}>{name}</option>
-                                            ))}
-                                        </select>
-                                    </div>
-                                </div>
-                                <div className="space-y-4">
-                                    <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-                                        <div>
-                                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Base Salary (₹)</label>
-                                            <input type="number" name="salary" value={formData.salary || ''} onChange={handleInputChange} placeholder="e.g. 50000" className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Salary Type</label>
-                                            <select name="salary_type" value={formData.salary_type || 'Monthly'} onChange={handleInputChange} className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm">
-                                                <option value="Monthly">Monthly</option>
-                                                <option value="Daily">Daily</option>
-                                            </select>
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Allowed Leaves</label>
-                                            <input type="number" name="allowed_leaves" value={formData.allowed_leaves || ''} onChange={handleInputChange} placeholder="e.g. 1" className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
-                                        </div>
-                                    </div>
-                                    {['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(formData.department) && (
-                                        <div className="p-4 bg-violet-50 rounded-xl border border-violet-100 animate-in fade-in slide-in-from-top-2 duration-300">
-                                            <label className="block text-xs font-bold text-violet-700 uppercase tracking-wider mb-1">Monthly Sales Target (₹)</label>
-                                            <p className="text-[10px] text-violet-400 mb-2 font-medium italic">Setting this will automatically update the Sales Reporting system for the current month.</p>
-                                            <input 
-                                                type="number" 
-                                                name="monthly_target" 
-                                                value={formData.monthly_target || ''} 
-                                                onChange={handleInputChange} 
-                                                placeholder="e.g. 500000" 
-                                                className="w-full px-4 py-2 border-2 border-violet-200 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm font-bold text-violet-700" 
-                                            />
-                                        </div>
-                                    )}
+                                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50/50 p-4 rounded-xl border border-slate-100">
+                                     <div>
+                                         <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Department</label>
+                                         <input type="text" name="department" list="departments" value={formData.department} onChange={handleInputChange} className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" required />
+                                         <datalist id="departments">
+                                             <option value="IT" />
+                                             <option value="Mechanical" />
+                                             <option value="Civil" />
+                                             <option value="Sales and Marketing" />
+                                             <option value="Sales and Marketing Manager" />
+                                             <option value="Sales and Executive Manager" />
+                                             <option value="Management" />
+                                         </datalist>
+                                     </div>
+                                     <div>
+                                         <label className="block text-xs font-bold text-sky-700 uppercase tracking-wider mb-1">Portal Role Access</label>
+                                         <select name="role" value={formData.role || 'employee'} onChange={handleInputChange} className="w-full px-4 py-2 border-2 border-sky-100 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium">
+                                             <option value="employee">Employee (Personal Access)</option>
+                                             <option value="sales_team">Sales Team (View Sales Dashboard)</option>
+                                             <option value="manager">Manager (Read Attendance)</option>
+                                             <option value="branch_admin">Branch Admin (Manage Branch)</option>
+                                             
+                                             {currentUserRole === 'superadmin' ? (
+                                                 <>
+                                                     <option value="admin">Admin (Full Access)</option>
+                                                     <option value="superadmin">Superadmin (All Permissions)</option>
+                                                 </>
+                                             ) : (
+                                                 /* Non-superadmins cannot assign Admin/Superadmin roles */
+                                                 (formData.role === 'admin' || formData.role === 'superadmin') && (
+                                                     <option value={formData.role} disabled>
+                                                         {formData.role === 'admin' ? 'Admin (Locked)' : 'Superadmin (Locked)'}
+                                                     </option>
+                                                 )
+                                             )}
+                                         </select>
+                                     </div>
+                                     <div>
+                                         <label className="block text-xs font-bold text-sky-700 uppercase tracking-wider mb-1">Assigned Branch</label>
+                                         <select name="branch_id" value={formData.branch_id || ''} onChange={handleInputChange} className="w-full px-4 py-2 border-2 border-sky-100 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm font-medium">
+                                             <option value="">No Branch / Global</option>
+                                             {Object.entries(branches).map(([id, name]) => (
+                                                 <option key={id} value={id}>{name}</option>
+                                             ))}
+                                         </select>
+                                     </div>
+                                 </div>
+                                 <div className="space-y-4">
+                                     <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                                         <div>
+                                             <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Base Salary (₹)</label>
+                                             <input type="number" name="salary" value={formData.salary || ''} onChange={handleInputChange} placeholder="e.g. 50000" className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
+                                         </div>
+                                         <div>
+                                             <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Salary Type</label>
+                                             <select name="salary_type" value={formData.salary_type || 'Monthly'} onChange={handleInputChange} className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm">
+                                                 <option value="Monthly">Monthly</option>
+                                                 <option value="Daily">Daily</option>
+                                             </select>
+                                         </div>
+                                         <div>
+                                             <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Allowed Leaves</label>
+                                             <input type="number" name="allowed_leaves" value={formData.allowed_leaves || ''} onChange={handleInputChange} placeholder="e.g. 1" className="w-full px-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 text-sm" />
+                                         </div>
+                                     </div>
+                                     {['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing', 'Sales and Executive Manager', 'Sales & Executive Manager', 'Sales and Executive', 'Sales & Executive', 'Sales and Marketing Manager', 'Sales & Marketing Manager'].includes(formData.department) && (
+                                         <div className="p-4 bg-violet-50 rounded-xl border border-violet-100 animate-in fade-in slide-in-from-top-2 duration-300">
+                                             <label className="block text-xs font-bold text-violet-700 uppercase tracking-wider mb-1">Monthly Sales Target (₹)</label>
+                                             <p className="text-[10px] text-violet-400 mb-2 font-medium italic">Setting this will automatically update the Sales Reporting system for the current month.</p>
+                                             <input 
+                                                 type="number" 
+                                                 name="monthly_target" 
+                                                 value={formData.monthly_target || ''} 
+                                                 onChange={handleInputChange} 
+                                                 placeholder="e.g. 500000" 
+                                                 className="w-full px-4 py-2 border-2 border-violet-200 bg-white rounded-lg focus:outline-none focus:ring-2 focus:ring-violet-500 text-sm font-bold text-violet-700" 
+                                             />
+                                         </div>
+                                     )}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Shift Start Time</label>

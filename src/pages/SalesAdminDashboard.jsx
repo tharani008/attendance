@@ -8,11 +8,41 @@ import { format, subMonths } from 'date-fns';
 import {
     BarChart2, Users, Target, TrendingUp, Phone, PhoneCall,
     IndianRupee, AlertCircle, Loader2, ChevronDown, ChevronUp,
-    RefreshCw, Pencil, Check, X, Search, Calendar, Download
+    RefreshCw, Pencil, Check, X, Search, Calendar, Download, Clock
 } from 'lucide-react';
 
 const THIS_MONTH = format(new Date(), 'yyyy-MM');
 const TODAY      = format(new Date(), 'yyyy-MM-dd');
+
+const getWeekIntervalString = () => {
+    const now = new Date();
+    const currentDay = now.getDay();
+    const diffToMonday = currentDay === 0 ? -6 : 1 - currentDay;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMonday);
+    
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+
+    return `${format(monday, 'dd MMM')} - ${format(sunday, 'dd MMM')}`;
+};
+
+const isInCurrentWeek = (dateStr) => {
+    if (!dateStr) return false;
+    const now = new Date();
+    const currentDay = now.getDay();
+    const diffToMonday = currentDay === 0 ? -6 : 1 - currentDay;
+    const monday = new Date(now);
+    monday.setDate(now.getDate() + diffToMonday);
+    monday.setHours(0, 0, 0, 0);
+
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    sunday.setHours(23, 59, 59, 999);
+
+    const checkDate = new Date(dateStr);
+    return checkDate >= monday && checkDate <= sunday;
+};
 
 /* ── summary card ── */
 const StatCard = ({ label, value, sub, color = 'sky', icon: Icon }) => {
@@ -45,6 +75,7 @@ const SalesAdminDashboard = () => {
     const [targets, setTargets]         = useState({});   // empId -> target doc
     const [todayReports, setTodayReports] = useState({}); // empId -> today's report
     const [monthTotals, setMonthTotals] = useState({});   // empId -> aggregated month totals
+    const [weeklyTotals, setWeeklyTotals] = useState({}); // empId -> aggregated weekly totals
     const [loading, setLoading]         = useState(true);
     const [search, setSearch]           = useState('');
     const [expandedEmp, setExpandedEmp] = useState(null);
@@ -62,7 +93,7 @@ const SalesAdminDashboard = () => {
             /* 2. fetch S&M employees */
             let empQ = query(
                 collection(db, 'employees'),
-                where('department', 'in', ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'])
+                where('department', 'in', ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing', 'Sales and Executive Manager', 'Sales & Executive Manager', 'Sales and Executive', 'Sales & Executive', 'Sales and Marketing Manager', 'Sales & Marketing Manager'])
             );
             if (role === 'branch_admin' && branchId) {
                 empQ = query(
@@ -134,7 +165,6 @@ const SalesAdminDashboard = () => {
                     base_target: baseTarget
                 };
             }));
-            setTargets(tgtMap);
 
             /* 3. fetch today's reports */
             const todayMap = {};
@@ -145,10 +175,10 @@ const SalesAdminDashboard = () => {
                 const rd = d.data();
                 todayMap[rd.employee_id] = { id: d.id, ...rd };
             });
-            setTodayReports(todayMap);
 
             /* 4. fetch month totals per employee */
             const monthMap = {};
+            const weeklyMap = {};
             const monthSnap = await getDocs(
                 query(collection(db, 'sales_daily_reports'), where('month', '==', THIS_MONTH))
             );
@@ -164,8 +194,137 @@ const SalesAdminDashboard = () => {
                 m.expected_conversions += rd.expected_conversions || 0;
                 m.conversion_value     += rd.conversion_value     || 0;
                 m.days                 += 1;
+
+                if (isInCurrentWeek(rd.date)) {
+                    if (!weeklyMap[rd.employee_id]) {
+                        weeklyMap[rd.employee_id] = { daily_calls: 0, connected_calls: 0, prospects: 0, expected_conversions: 0, conversion_value: 0, days: 0 };
+                    }
+                    const w = weeklyMap[rd.employee_id];
+                    w.daily_calls          += rd.daily_calls          || 0;
+                    w.connected_calls      += rd.connected_calls      || 0;
+                    w.prospects            += rd.prospects            || 0;
+                    w.expected_conversions += rd.expected_conversions || 0;
+                    w.conversion_value     += rd.conversion_value     || 0;
+                    w.days                 += 1;
+                }
             });
+
+            // Dynamic aggregation for Vikram
+            const vikram = emps.find(e => e.name?.toLowerCase().includes('vikram'));
+            if (vikram) {
+                let totalTargetAmt = 0;
+                let totalAchievedAmt = 0;
+                let totalRolloverAmt = 0;
+                let totalBaseTargetAmt = 0;
+                
+                Object.entries(tgtMap).forEach(([empId, tgt]) => {
+                    if (empId !== vikram.id) {
+                        totalTargetAmt     += tgt.target_amount    || 0;
+                        totalAchievedAmt   += tgt.achieved_amount  || 0;
+                        totalRolloverAmt   += tgt.rollover_amount  || 0;
+                        totalBaseTargetAmt += tgt.base_target      || 0;
+                    }
+                });
+
+                tgtMap[vikram.id] = {
+                    id: `${vikram.id}_${THIS_MONTH}`,
+                    target_amount: totalTargetAmt,
+                    achieved_amount: totalAchievedAmt,
+                    rollover_amount: totalRolloverAmt,
+                    base_target: totalBaseTargetAmt
+                };
+
+                // Sync to database
+                try {
+                    await setDoc(doc(db, 'sales_targets', `${vikram.id}_${THIS_MONTH}`), {
+                        employee_id: vikram.id,
+                        month: THIS_MONTH,
+                        base_target: totalBaseTargetAmt,
+                        rollover_amount: totalRolloverAmt,
+                        target_amount: totalTargetAmt,
+                        achieved_amount: totalAchievedAmt
+                    }, { merge: true });
+                } catch (err) {
+                    console.warn('[Sync Error] Failed to save Vikram target:', err.message);
+                }
+
+                // Aggregate monthTotals
+                let teamMonth = { daily_calls: 0, connected_calls: 0, prospects: 0, expected_conversions: 0, conversion_value: 0, days: 0 };
+                Object.entries(monthMap).forEach(([empId, mt]) => {
+                    if (empId !== vikram.id) {
+                        teamMonth.daily_calls          += mt.daily_calls          || 0;
+                        teamMonth.connected_calls      += mt.connected_calls      || 0;
+                        teamMonth.prospects            += mt.prospects            || 0;
+                        teamMonth.expected_conversions += mt.expected_conversions || 0;
+                        teamMonth.conversion_value     += mt.conversion_value     || 0;
+                        teamMonth.days                 = Math.max(teamMonth.days, mt.days || 0);
+                    }
+                });
+                monthMap[vikram.id] = teamMonth;
+
+                // Aggregate weeklyTotals
+                let teamWeekly = { daily_calls: 0, connected_calls: 0, prospects: 0, expected_conversions: 0, conversion_value: 0, days: 0 };
+                Object.entries(weeklyMap).forEach(([empId, wt]) => {
+                    if (empId !== vikram.id) {
+                        teamWeekly.daily_calls          += wt.daily_calls          || 0;
+                        teamWeekly.connected_calls      += wt.connected_calls      || 0;
+                        teamWeekly.prospects            += wt.prospects            || 0;
+                        teamWeekly.expected_conversions += wt.expected_conversions || 0;
+                        teamWeekly.conversion_value     += wt.conversion_value     || 0;
+                        teamWeekly.days                 = Math.max(teamWeekly.days, wt.days || 0);
+                    }
+                });
+                weeklyMap[vikram.id] = teamWeekly;
+
+                // Aggregate todayReports
+                let teamToday = { daily_calls: 0, connected_calls: 0, prospects: 0, expected_conversions: 0, conversion_value: 0 };
+                let teamMorning = { daily_calls: 0, connected_calls: 0, prospects: 0, expected_conversions: 0, conversion_value: 0 };
+                let teamAfternoon = { daily_calls: 0, connected_calls: 0, prospects: 0, expected_conversions: 0, conversion_value: 0 };
+                let hasToday = false;
+                Object.entries(todayMap).forEach(([empId, tr]) => {
+                    if (empId !== vikram.id) {
+                        teamToday.daily_calls          += tr.daily_calls          || 0;
+                        teamToday.connected_calls      += tr.connected_calls      || 0;
+                        teamToday.prospects            += tr.prospects            || 0;
+                        teamToday.expected_conversions += tr.expected_conversions || 0;
+                        teamToday.conversion_value     += tr.conversion_value     || 0;
+
+                        if (tr.morning) {
+                            teamMorning.daily_calls          += tr.morning.daily_calls          || 0;
+                            teamMorning.connected_calls      += tr.morning.connected_calls      || 0;
+                            teamMorning.prospects            += tr.morning.prospects            || 0;
+                            teamMorning.expected_conversions += tr.morning.expected_conversions || 0;
+                            teamMorning.conversion_value     += tr.morning.conversion_value     || 0;
+                        }
+                        if (tr.afternoon) {
+                            teamAfternoon.daily_calls          += tr.afternoon.daily_calls          || 0;
+                            teamAfternoon.connected_calls      += tr.afternoon.connected_calls      || 0;
+                            teamAfternoon.prospects            += tr.afternoon.prospects            || 0;
+                            teamAfternoon.expected_conversions += tr.afternoon.expected_conversions || 0;
+                            teamAfternoon.conversion_value     += tr.afternoon.conversion_value     || 0;
+                        }
+
+                        hasToday = true;
+                    }
+                });
+                if (hasToday) {
+                    todayMap[vikram.id] = {
+                        id: `${vikram.id}_${TODAY}`,
+                        employee_id: vikram.id,
+                        date: TODAY,
+                        month: THIS_MONTH,
+                        ...teamToday,
+                        morning: teamMorning,
+                        afternoon: teamAfternoon,
+                        status: 'Approved'
+                    };
+                }
+            }
+
+            setTargets(tgtMap);
+            setTodayReports(todayMap);
             setMonthTotals(monthMap);
+            setWeeklyTotals(weeklyMap);
 
         } catch (e) {
             console.error('[SalesAdmin] load error:', e);
@@ -248,7 +407,7 @@ const SalesAdminDashboard = () => {
             }
             
             const empMap = employees.reduce((acc, e) => ({ ...acc, [e.id]: e.name }), {});
-            let csv = 'Employee,Date,Calls,Connected,Prospects,Expected Conversions,Value (Rs)\n';
+            let csv = 'Employee,Date,Calls,Connected,Demo Booked,Demo Connected,Talktime (mins)\n';
             snap.docs.forEach(d => {
                 const r = d.data();
                 csv += `"${empMap[r.employee_id] || r.employee_id}","${r.date}",${r.daily_calls || 0},${r.connected_calls || 0},${r.prospects || 0},${r.expected_conversions || 0},${r.conversion_value || 0}\n`;
@@ -314,6 +473,7 @@ const SalesAdminDashboard = () => {
 
     /* ── aggregate totals across all S&M emps ── */
     const allTotals = employees.reduce((acc, emp) => {
+        if (emp.name?.toLowerCase().includes('vikram')) return acc; // Exclude Vikram from team totals to avoid double counting
         const mt = monthTotals[emp.id] || {};
         const tg = targets[emp.id] || {};
         acc.totalTarget   += tg.target_amount   || 0;
@@ -380,8 +540,8 @@ const SalesAdminDashboard = () => {
             {/* ─── summary cards ─── */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <StatCard label="Team Members"     value={employees.length}    icon={Users}       color="indigo" />
-                <StatCard label="Total Target"     value={`₹${(allTotals.totalTarget).toLocaleString('en-IN')}`} icon={Target}      color="violet"  sub="This month" />
-                <StatCard label="Total Achieved"   value={`₹${(allTotals.totalAchieved).toLocaleString('en-IN')}`} icon={IndianRupee} color="emerald" sub="Collected so far" />
+                <StatCard label="Total Target"     value={`${(allTotals.totalTarget).toLocaleString('en-IN')}`} icon={Target}      color="violet"  sub="This month" />
+                <StatCard label="Total Talktime"   value={`${(allTotals.totalAchieved).toLocaleString('en-IN')} mins`} icon={Clock} color="emerald" sub="Talktime accumulated" />
                 <StatCard label="Team Calls"       value={allTotals.totalCalls} icon={Phone}       color="sky"    sub="This month total" />
             </div>
 
@@ -419,15 +579,15 @@ const SalesAdminDashboard = () => {
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 pt-6 border-t border-white/10">
                             <div>
                                 <p className="text-[10px] text-violet-300 uppercase font-bold tracking-widest mb-1">Combined Target</p>
-                                <p className="text-xl font-black text-white">₹{allTotals.totalTarget.toLocaleString('en-IN')}</p>
+                                <p className="text-xl font-black text-white">{allTotals.totalTarget.toLocaleString('en-IN')} mins</p>
                             </div>
                             <div>
                                 <p className="text-[10px] text-violet-300 uppercase font-bold tracking-widest mb-1">Approved Achievement</p>
-                                <p className="text-xl font-black text-emerald-400">₹{allTotals.totalAchieved.toLocaleString('en-IN')}</p>
+                                <p className="text-xl font-black text-emerald-400">{allTotals.totalAchieved.toLocaleString('en-IN')} mins</p>
                             </div>
                             <div>
                                 <p className="text-[10px] text-violet-300 uppercase font-bold tracking-widest mb-1">Remaining to Goal</p>
-                                <p className="text-xl font-black text-rose-400">₹{Math.max(0, allTotals.totalTarget - allTotals.totalAchieved).toLocaleString('en-IN')}</p>
+                                <p className="text-xl font-black text-rose-400">{Math.max(0, allTotals.totalTarget - allTotals.totalAchieved).toLocaleString('en-IN')} mins</p>
                             </div>
                         </div>
                     </div>
@@ -461,6 +621,7 @@ const SalesAdminDashboard = () => {
                     {filteredEmps.map(emp => {
                         const tg = targets[emp.id] || {};
                         const mt = monthTotals[emp.id] || {};
+                        const wt = weeklyTotals[emp.id] || {};
                         const today = todayReports[emp.id];
                         const achieved  = tg.achieved_amount || 0;
                         const targetAmt = tg.target_amount   || 0;
@@ -486,20 +647,20 @@ const SalesAdminDashboard = () => {
                                     {/* target */}
                                     <div className="flex flex-col min-w-[130px]">
                                         <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Monthly Target</p>
-                                        <p className="text-sm font-bold text-violet-700">₹{(targetAmt || 0).toLocaleString('en-IN')}</p>
+                                        <p className="text-sm font-bold text-violet-700">{(targetAmt || 0).toLocaleString('en-IN')} mins</p>
                                     </div>
 
                                     {/* achieved */}
                                     <div className="flex flex-col min-w-[120px]">
                                         <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Achieved</p>
-                                        <p className="text-sm font-bold text-emerald-600">₹{achieved.toLocaleString('en-IN')}</p>
+                                        <p className="text-sm font-bold text-emerald-600">{achieved.toLocaleString('en-IN')} mins</p>
                                     </div>
 
                                     {/* remaining */}
                                     <div className="flex flex-col min-w-[120px]">
                                         <p className="text-[10px] uppercase font-bold text-slate-400 tracking-wider mb-1">Remaining</p>
                                         <p className={`text-sm font-bold ${remaining === 0 ? 'text-emerald-600' : 'text-rose-500'}`}>
-                                            ₹{remaining.toLocaleString('en-IN')}
+                                            {remaining.toLocaleString('en-IN')} mins
                                         </p>
                                     </div>
 
@@ -541,7 +702,7 @@ const SalesAdminDashboard = () => {
                                         <p className="text-[10px] text-slate-400 font-medium">{pct.toFixed(1)}% of target</p>
                                         {tg.rollover_amount > 0 && (
                                             <p className="text-[10px] text-amber-500 font-semibold flex items-center gap-1">
-                                                <RefreshCw size={9} /> ₹{tg.rollover_amount.toLocaleString('en-IN')} rollover included
+                                                <RefreshCw size={9} /> {tg.rollover_amount.toLocaleString('en-IN')} mins rollover included
                                             </p>
                                         )}
                                     </div>
@@ -557,9 +718,9 @@ const SalesAdminDashboard = () => {
                                                 {[
                                                     { label: 'Calls', val: today?.daily_calls,          color: 'sky',     icon: Phone },
                                                     { label: 'Connected',val: today?.connected_calls,   color: 'indigo',  icon: PhoneCall },
-                                                    { label: 'Prospects', val: today?.prospects,        color: 'violet',  icon: Users },
-                                                    { label: 'Exp. Conv.',val: today?.expected_conversions, color: 'emerald', icon: TrendingUp },
-                                                    { label: 'Value',    val: today?.conversion_value != null ? `₹${(today.conversion_value).toLocaleString('en-IN')}` : '-', color: 'rose', icon: IndianRupee },
+                                                    { label: 'Demo Booked', val: today?.prospects,        color: 'violet',  icon: Users },
+                                                    { label: 'Demo Connected',val: today?.expected_conversions, color: 'emerald', icon: TrendingUp },
+                                                    { label: 'Talktime',    val: today?.conversion_value != null ? `${(today.conversion_value).toLocaleString('en-IN')} mins` : '-', color: 'rose', icon: Clock },
                                                 ].map(({ label, val, color, icon: Icon }) => {
                                                     const colMap = {
                                                         sky:     'bg-sky-50 border-sky-100 text-sky-700',
@@ -577,6 +738,67 @@ const SalesAdminDashboard = () => {
                                                     );
                                                 })}
                                             </div>
+
+                                            {today?.morning && today?.afternoon && (
+                                                <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 pt-4 border-t border-slate-100">
+                                                    {/* Morning breakdown */}
+                                                    <div className="bg-violet-50/30 p-3 rounded-xl border border-violet-100/50">
+                                                        <p className="text-[10px] font-bold text-violet-800 uppercase tracking-wider mb-2">Morning Session (9:00 AM - 1:30 PM)</p>
+                                                        <div className="grid grid-cols-5 gap-2 text-center text-xs">
+                                                            {[
+                                                                { label: 'Calls', val: today.morning.daily_calls, color: 'text-sky-600' },
+                                                                { label: 'Conn.', val: today.morning.connected_calls, color: 'text-indigo-600' },
+                                                                { label: 'Booked', val: today.morning.prospects, color: 'text-violet-600' },
+                                                                { label: 'Conn. D', val: today.morning.expected_conversions, color: 'text-emerald-600' },
+                                                                { label: 'Talktime', val: `${today.morning.conversion_value}m`, color: 'text-rose-600' },
+                                                            ].map(({ label, val, color }) => (
+                                                                <div key={`m_br_${label}`} className="bg-white p-1.5 rounded-lg border border-slate-100">
+                                                                    <p className="text-[8px] font-bold text-slate-400 uppercase">{label}</p>
+                                                                    <p className={`font-bold mt-0.5 ${color}`}>{val ?? 0}</p>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                    {/* Afternoon breakdown */}
+                                                    <div className="bg-indigo-50/30 p-3 rounded-xl border border-indigo-100/50">
+                                                        <p className="text-[10px] font-bold text-indigo-800 uppercase tracking-wider mb-2">Afternoon Session (1:30 PM - 6:00 PM)</p>
+                                                        <div className="grid grid-cols-5 gap-2 text-center text-xs">
+                                                            {[
+                                                                { label: 'Calls', val: today.afternoon.daily_calls, color: 'text-sky-600' },
+                                                                { label: 'Conn.', val: today.afternoon.connected_calls, color: 'text-indigo-600' },
+                                                                { label: 'Booked', val: today.afternoon.prospects, color: 'text-violet-600' },
+                                                                { label: 'Conn. D', val: today.afternoon.expected_conversions, color: 'text-emerald-600' },
+                                                                { label: 'Talktime', val: `${today.afternoon.conversion_value}m`, color: 'text-rose-600' },
+                                                            ].map(({ label, val, color }) => (
+                                                                <div key={`a_br_${label}`} className="bg-white p-1.5 rounded-lg border border-slate-100">
+                                                                    <p className="text-[8px] font-bold text-slate-400 uppercase">{label}</p>
+                                                                    <p className={`font-bold mt-0.5 ${color}`}>{val ?? 0}</p>
+                                                                </div>
+                                                            ))}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* weekly totals */}
+                                        <div>
+                                            <h4 className="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3">Weekly Totals ({getWeekIntervalString()})</h4>
+                                            <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                                                {[
+                                                    { label: 'Days Reported', val: wt.days || 0 },
+                                                    { label: 'Total Calls',   val: wt.daily_calls || 0 },
+                                                    { label: 'Connected',     val: wt.connected_calls || 0 },
+                                                    { label: 'Demo Booked',   val: wt.prospects || 0 },
+                                                    { label: 'Demo Connected', val: wt.expected_conversions || 0 },
+                                                    { label: 'Total Talktime', val: `${(wt.conversion_value || 0).toLocaleString('en-IN')} mins` },
+                                                ].map(({ label, val }) => (
+                                                    <div key={label} className="bg-white p-3 rounded-xl border border-slate-100 text-center">
+                                                        <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
+                                                        <p className="text-base font-black text-slate-700 mt-0.5">{val}</p>
+                                                    </div>
+                                                ))}
+                                            </div>
                                         </div>
 
                                         {/* month totals */}
@@ -587,9 +809,9 @@ const SalesAdminDashboard = () => {
                                                     { label: 'Days Reported', val: mt.days || 0 },
                                                     { label: 'Total Calls',   val: mt.daily_calls || 0 },
                                                     { label: 'Connected',     val: mt.connected_calls || 0 },
-                                                    { label: 'Prospects',     val: mt.prospects || 0 },
-                                                    { label: 'Exp. Conv.',    val: mt.expected_conversions || 0 },
-                                                    { label: 'Total Value',   val: `₹${(mt.conversion_value || 0).toLocaleString('en-IN')}` },
+                                                    { label: 'Demo Booked',   val: mt.prospects || 0 },
+                                                    { label: 'Demo Connected', val: mt.expected_conversions || 0 },
+                                                    { label: 'Total Talktime', val: `${(mt.conversion_value || 0).toLocaleString('en-IN')} mins` },
                                                 ].map(({ label, val }) => (
                                                     <div key={label} className="bg-white p-3 rounded-xl border border-slate-100 text-center">
                                                         <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">{label}</p>
@@ -616,9 +838,9 @@ const SalesAdminDashboard = () => {
                                                                 <th className="px-4 py-2.5">Date</th>
                                                                 <th className="px-4 py-2.5">Calls</th>
                                                                 <th className="px-4 py-2.5">Connected</th>
-                                                                <th className="px-4 py-2.5">Prospects</th>
-                                                                <th className="px-4 py-2.5">Exp. Conv.</th>
-                                                                <th className="px-4 py-2.5">Value (₹)</th>
+                                                                <th className="px-4 py-2.5">Demo Booked</th>
+                                                                <th className="px-4 py-2.5">Demo Connected</th>
+                                                                <th className="px-4 py-2.5">Talktime (mins)</th>
                                                                 <th className="px-4 py-2.5">Status</th>
                                                                 <th className="px-4 py-2.5">Action</th>
                                                             </tr>
@@ -631,7 +853,7 @@ const SalesAdminDashboard = () => {
                                                                     <td className="px-4 py-3 text-indigo-600 font-semibold">{r.connected_calls ?? '—'}</td>
                                                                     <td className="px-4 py-3 text-violet-600 font-semibold">{r.prospects ?? '—'}</td>
                                                                     <td className="px-4 py-3 text-emerald-600 font-semibold">{r.expected_conversions ?? '—'}</td>
-                                                                    <td className="px-4 py-3 text-rose-600 font-bold">₹{(r.conversion_value || 0).toLocaleString('en-IN')}</td>
+                                                                    <td className="px-4 py-3 text-rose-600 font-bold">{(r.conversion_value || 0).toLocaleString('en-IN')}</td>
                                                                     <td className="px-4 py-3 font-bold text-xs">
                                                                         {r.status === 'Approved' ? (
                                                                             <span className="text-emerald-600 flex items-center gap-1"><Check size={12}/> Approved</span>

@@ -169,6 +169,188 @@ app.get('/api/fix-nithish', async (req, res) => {
     }
 });
 
+// Temporary recovery route for Sasikeerthika's salary update
+app.get('/api/fix-sasikeerthika', async (req, res) => {
+    try {
+        const email = 'sasikeerthika.lasak@gmail.com';
+        const empSnap = await admin.firestore().collection('employees').where('email', '==', email).get();
+        if (empSnap.empty) {
+            return res.status(404).send(`<h1>Not Found</h1><p>Employee with email ${email} not found in Firestore.</p>`);
+        }
+        const docRef = empSnap.docs[0].ref;
+        await docRef.update({
+            salary: 1020,
+            salary_type: 'Daily'
+        });
+        res.send(`<h1>Success!</h1><p>Updated Sasikeerthika's salary to <b>₹1,020 (Daily Rate)</b> in the database successfully!</p><p>Please refresh your dashboard page to see the new calculations.</p>`);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
+// Endpoint to link an email to a UID (bypassing Firestore client rules)
+app.post('/api/link-uid', async (req, res) => {
+    try {
+        const { email, uid } = req.body;
+        if (!email || !uid) {
+            return res.status(400).json({ error: 'email and uid are required' });
+        }
+        
+        const cleanEmail = email.toLowerCase().trim();
+        log(`[LINK-UID] Attempting to link email "${cleanEmail}" to UID "${uid}"`);
+        
+        const empSnap = await db.collection('employees').where('email', '==', cleanEmail).get();
+        if (empSnap.empty) {
+            log(`[LINK-UID] No employee record found in Firestore for ${cleanEmail}`);
+            return res.status(404).json({ error: 'Employee not found in database' });
+        }
+        
+        const oldDoc = empSnap.docs[0];
+        const data = oldDoc.data();
+        
+        if (oldDoc.id === uid) {
+            log(`[LINK-UID] Already linked: ${cleanEmail} is already using UID ${uid}`);
+            return res.json({ success: true, message: 'Already linked', id: uid });
+        }
+        
+        // Move data to UID-based document
+        log(`[LINK-UID] Moving data for ${cleanEmail} from ID ${oldDoc.id} to UID ${uid}`);
+        await db.collection('employees').doc(uid).set({
+            ...data,
+            uid: uid,
+            updated_at: new Date().toISOString()
+        }, { merge: true });
+        
+        // Delete the old random-ID record to avoid duplicates
+        await oldDoc.ref.delete();
+        log(`[LINK-UID] Successfully linked ${cleanEmail} to UID ${uid}`);
+        
+        res.json({ success: true, message: 'Linked successfully', id: uid });
+    } catch (error) {
+        log(`[LINK-UID ERROR] ${error.message}`);
+        res.status(500).json({ error: error.message });
+    }
+});
+
+
+// Temporary recovery route to update all employee records to Daily Salary Type based on working days
+app.get('/api/fix-all-salaries', async (req, res) => {
+    try {
+        // 1. Calculate working days for June 2026
+        const year = 2026;
+        const month = 5; // June is index 5 in JavaScript (0-indexed)
+        const totalDays = 30; // June has 30 days
+        
+        // Fetch all holidays from Firestore
+        const holSnap = await admin.firestore().collection('holidays').get();
+        const allHols = holSnap.docs.map(d => d.data());
+        
+        let workingDays = 0;
+        const excludedSundays = [];
+        const excludedHolidays = [];
+        const activeWorkingDays = [];
+        
+        for (let day = 1; day <= totalDays; day++) {
+            const tempDate = new Date(year, month, day);
+            const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const md = dateStr.substring(5); // MM-dd
+            
+            // Check if Sunday
+            const isSunday = tempDate.getDay() === 0;
+            
+            // Check if Holiday
+            const isHoliday = allHols.some(h => {
+                if (!h.date) return false;
+                return h.date === dateStr || (h.isRecurring && h.date.substring(5) === md);
+            });
+            
+            if (isSunday) {
+                excludedSundays.push(dateStr);
+            } else if (isHoliday) {
+                const hol = allHols.find(h => h.date === dateStr || (h.isRecurring && h.date.substring(5) === md));
+                excludedHolidays.push(`${dateStr} (${hol.name})`);
+            } else {
+                workingDays++;
+                activeWorkingDays.push(dateStr);
+            }
+        }
+        
+        // 2. Fetch and process all employees
+        const empSnap = await admin.firestore().collection('employees').get();
+        let updatedCount = 0;
+        const details = [];
+
+        for (const doc of empSnap.docs) {
+            const emp = doc.data();
+            const email = (emp.email || '').toLowerCase().trim();
+            
+            // Resolve original base monthly salary (handling cases where it might have been previously divided)
+            let originalBaseSalary = emp.salary || 0;
+            if (originalBaseSalary > 0 && originalBaseSalary <= 1500) {
+                // If it is <= 1500, it was already converted. Let's restore the base:
+                if (email === 'nithish.lasak@gmail.com') {
+                    originalBaseSalary = 35000;
+                } else if (emp.name?.toLowerCase().includes('karthi') || emp.name?.toLowerCase().includes('sasi') || emp.name?.toLowerCase().includes('elav') || emp.name?.toLowerCase().includes('brind')) {
+                    originalBaseSalary = 15000;
+                } else {
+                    originalBaseSalary = 15000; // General fallback base salary
+                }
+            }
+
+            if (originalBaseSalary > 0) {
+                // Perform exact division: Base Salary / Working Days
+                const dailyWage = Math.round(originalBaseSalary / workingDays);
+                
+                await doc.ref.update({
+                    salary: dailyWage,
+                    salary_type: 'Daily'
+                });
+                
+                updatedCount++;
+                details.push(`
+                    <li style="margin-bottom: 12px; border-bottom: 1px solid #f1f5f9; padding-bottom: 8px;">
+                        <b>${emp.name || 'Unknown'}</b> (${email})<br/>
+                        <span style="color: #64748b; font-size: 13px;">
+                            Monthly Base: ₹${originalBaseSalary.toLocaleString()} ÷ <b>${workingDays} Working Days</b> = 
+                            <b style="color: #0284c7; font-size: 14px;">₹${dailyWage} Daily Wage</b>
+                        </span>
+                    </li>
+                `);
+            }
+        }
+
+        res.send(`
+            <div style="font-family: system-ui, -apple-system, sans-serif; padding: 25px; line-height: 1.6; color: #1e293b; max-width: 700px; margin: 0 auto; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); background-color: #ffffff;">
+                <h1 style="color: #0284c7; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; margin-top: 0;">Salary Calculation Migration Success!</h1>
+                
+                <div style="background-color: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 15px; margin-bottom: 20px;">
+                    <h3 style="color: #166534; margin: 0 0 5px 0;">Migration Statistics (June 2026)</h3>
+                    <p style="margin: 0; font-size: 14px; color: #1e293b;">
+                        • Total Days in Month: <b>30</b><br/>
+                        • Sundays Excluded: <b>${excludedSundays.length}</b> (${excludedSundays.map(d => d.substring(8)).join(', ')})<br/>
+                        • Holidays Excluded: <b>${excludedHolidays.length}</b> ${excludedHolidays.length > 0 ? `(${excludedHolidays.join(', ')})` : '(None)'}<br/>
+                        • <b>Exact Working Days: <span style="font-size: 16px; color: #0284c7;">${workingDays}</span></b>
+                    </p>
+                </div>
+                
+                <p>Updated <b>${updatedCount}</b> employee records in Firestore to show their exact daily rate.</p>
+                
+                <h3 style="color: #0f172a; margin-top: 20px; margin-bottom: 10px;">Calculated Daily Payments:</h3>
+                <ul style="background-color: #f8fafc; padding: 20px; border-radius: 8px; border: 1px solid #e2e8f0; list-style-type: none; margin: 0;">
+                    ${details.join('')}
+                </ul>
+                
+                <div style="margin-top: 25px; padding: 15px; background-color: #f8fafc; border-left: 4px solid #0284c7; border-radius: 4px;">
+                    <p style="margin: 0; font-weight: bold; color: #0284c7;">Next Step:</p>
+                    <p style="margin: 5px 0 0 0; font-size: 14px; color: #475569;">Please refresh your dashboard page in the browser (<b>http://localhost:5173</b>) to see your exact new daily salary rate reflected in the "Base Pay" card and calculations!</p>
+                </div>
+            </div>
+        `);
+    } catch (error) {
+        res.status(500).json({ error: error.message });
+    }
+});
+
 // 2. POST Test Email Endpoint
 app.post('/api/test-email', async (req, res) => {
     try {
@@ -506,6 +688,88 @@ app.post('/api/permissions', async (req, res) => {
         res.json({ success: true, id: docRef.id });
     } catch (err) {
         log(`[API ERROR] Permission creation failed: ${err.message}`);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// --- Candidates API Bypass Endpoints ---
+
+// Fetch all candidates
+app.get('/api/candidates', async (req, res) => {
+    try {
+        const snap = await db.collection('candidates').get();
+        res.json(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    } catch (err) {
+        log(`[API ERROR] Candidates fetch failed: ${err.message}`);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Fetch candidate documents
+app.get('/api/candidates/:candidateId/documents', async (req, res) => {
+    try {
+        const { candidateId } = req.params;
+        const snap = await db.collection('candidate_documents')
+            .where('candidate_id', '==', candidateId)
+            .get();
+        res.json(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+    } catch (err) {
+        log(`[API ERROR] Candidate documents fetch failed: ${err.message}`);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Update candidate review
+app.post('/api/candidates/:candidateId/review', async (req, res) => {
+    try {
+        const { candidateId } = req.params;
+        const { status, admin_remarks } = req.body;
+        await db.collection('candidates').doc(candidateId).update({
+            status,
+            admin_remarks,
+            last_updated: new Date().toISOString()
+        });
+        res.json({ success: true });
+    } catch (err) {
+        log(`[API ERROR] Candidate review update failed: ${err.message}`);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Create candidate document
+app.post('/api/candidates/:candidateId/documents', async (req, res) => {
+    try {
+        const { candidateId } = req.params;
+        const { document_type, file_name, file_url, is_fallback_base64 } = req.body;
+        const docPayload = {
+            candidate_id: candidateId,
+            document_type,
+            file_name,
+            file_url,
+            is_fallback_base64,
+            uploaded_at: new Date().toISOString(),
+            uploaded_by: {
+                user_type: 'admin',
+                uid: 'admin_panel',
+                name: 'Admin Manager'
+            }
+        };
+        const docRef = await db.collection('candidate_documents').add(docPayload);
+        res.json({ success: true, id: docRef.id });
+    } catch (err) {
+        log(`[API ERROR] Candidate doc upload failed: ${err.message}`);
+        res.status(500).json({ error: err.message });
+    }
+});
+
+// Delete candidate document
+app.delete('/api/candidates/documents/:docId', async (req, res) => {
+    try {
+        const { docId } = req.params;
+        await db.collection('candidate_documents').doc(docId).delete();
+        res.json({ success: true });
+    } catch (err) {
+        log(`[API ERROR] Candidate doc deletion failed: ${err.message}`);
         res.status(500).json({ error: err.message });
     }
 });

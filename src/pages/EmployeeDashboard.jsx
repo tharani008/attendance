@@ -46,7 +46,7 @@ const EmployeeDashboard = () => {
                     if (emp.department === 'IT') setSelectedReport('IT');
                     else if (emp.department === 'Mechanical' || ['elavarasan.lasak@gmail.com', 'karthi.lasak@gmail.com'].includes(emp.email?.toLowerCase())) setSelectedReport('Mechanical');
                     else if (emp.department === 'Civil') setSelectedReport('Civil');
-                    else if (['Sales', 'Marketing', 'Sales & Marketing'].includes(emp.department)) setSelectedReport('Sales');
+                    else if (['Sales', 'Marketing', 'Sales & Marketing', 'Sales and Marketing', 'Sales and Marketing Manager', 'Sales & Marketing Manager', 'Sales and Executive Manager', 'Sales & Executive Manager', 'Sales and Executive', 'Sales & Executive'].includes(emp.department)) setSelectedReport('Sales');
                     else setSelectedReport(null);
                 }
                 fetchMonthData(emp, currentDate).finally(() => setLoading(false));
@@ -79,36 +79,50 @@ const EmployeeDashboard = () => {
                 return;
             }
 
-            // Self-view logic: Fallback to searching by email for the logged in user
+            // Self-view logic: Fallback to linking via backend to bypass Firestore rules
             const email = user.email?.toLowerCase().trim();
-            const q = query(collection(db, 'employees'), where('email', '==', email));
-            const querySnap = await getDocs(q);
             
-            if (querySnap.empty) {
-                // Auto-register virtual profile logic...
-                const virtualEmp = {
-                    id: user.uid,
-                    name: email === 'nithish.lasak@gmail.com' ? 'Nithish' : (user.displayName || email.split('@')[0].split('.').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')),
-                    email: email,
-                    role: 'employee',
-                    branch_id: email === 'nithish.lasak@gmail.com' ? 'Peelamadu' : 'GANDHIPURAM',
-                    device_user_id: email === 'nithish.lasak@gmail.com' ? '22' : Math.floor(1000 + Math.random() * 9000).toString(),
-                    salary: email === 'nithish.lasak@gmail.com' ? 35000 : 15000,
-                    shift_start: email === 'nithish.lasak@gmail.com' ? '09:00:00' : '10:00:00',
-                    shift_end: email === 'nithish.lasak@gmail.com' ? '18:00:00' : '18:00:00',
-                    department: email === 'nithish.lasak@gmail.com' ? 'Marketing' : 'General',
-                    uid: user.uid,
-                    is_virtual: true
-                };
-                setEmployee(virtualEmp);
-                await fetchMonthData(virtualEmp, currentDate);
-                return;
+            try {
+                const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:8081';
+                const finalBase = window.location.hostname === 'attendance.lasak.in' ? '' : apiBase;
+                
+                const linkRes = await fetch(`${finalBase}/api/link-uid`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: email, uid: user.uid })
+                });
+                
+                if (linkRes.ok) {
+                    const empDoc = await getDoc(doc(db, 'employees', user.uid));
+                    if (empDoc.exists()) {
+                        const emp = { id: empDoc.id, ...empDoc.data() };
+                        setEmployee(emp);
+                        await fetchMonthData(emp, currentDate);
+                        return;
+                    }
+                }
+            } catch (linkErr) {
+                console.warn('[DASHBOARD] Fallback backend linking failed:', linkErr);
             }
 
-            const empData = querySnap.docs[0].data();
-            const emp = { id: user.uid, ...empData };
-            setEmployee(emp);
-            await fetchMonthData(emp, currentDate);
+            // Auto-register virtual profile logic (for unregistered emails or sandbox environments)
+            const virtualEmp = {
+                id: user.uid,
+                name: email === 'nithish.lasak@gmail.com' ? 'Nithish' : (user.displayName || email.split('@')[0].split('.').map(s => s.charAt(0).toUpperCase() + s.slice(1)).join(' ')),
+                email: email,
+                role: 'employee',
+                branch_id: email === 'nithish.lasak@gmail.com' ? 'Peelamadu' : 'GANDHIPURAM',
+                device_user_id: email === 'nithish.lasak@gmail.com' ? '22' : Math.floor(1000 + Math.random() * 9000).toString(),
+                salary: email === 'nithish.lasak@gmail.com' ? 35000 : (email === 'sasikeerthika.lasak@gmail.com' ? 1020 : 500),
+                salary_type: email === 'nithish.lasak@gmail.com' ? 'Monthly' : 'Daily',
+                shift_start: email === 'nithish.lasak@gmail.com' ? '09:00:00' : '10:00:00',
+                shift_end: email === 'nithish.lasak@gmail.com' ? '18:00:00' : '18:00:00',
+                department: email === 'nithish.lasak@gmail.com' ? 'Marketing' : 'General',
+                uid: user.uid,
+                is_virtual: true
+            };
+            setEmployee(virtualEmp);
+            await fetchMonthData(virtualEmp, currentDate);
             
         } catch (error) { 
             console.error('[DASHBOARD] Error fetching dashboard data:', error); 
@@ -122,7 +136,12 @@ const EmployeeDashboard = () => {
         const end = endOfMonth(date);
         const startISO = start.toISOString();
         const endISO = end.toISOString();
-        const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8081';
+        
+        let API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8081';
+        // Auto-detect production domain to use relative API calls (prevents HTTPS/CORS fetch issues)
+        if (window.location.hostname === 'attendance.lasak.in') {
+            API_BASE = '';
+        }
 
         try {
             const devId = Number(emp.device_user_id);

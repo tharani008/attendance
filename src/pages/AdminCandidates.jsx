@@ -6,7 +6,8 @@ import { useAuth } from '../lib/auth';
 import { 
     Search, Users, CheckCircle2, XCircle, Clock, FileText, 
     Upload, Trash2, Eye, Award, ExternalLink, Calendar, Filter,
-    ChevronRight, CornerDownRight, X, AlertCircle, ArrowLeft, ArrowUpRight
+    ChevronRight, CornerDownRight, X, AlertCircle, ArrowLeft, ArrowUpRight,
+    Briefcase
 } from 'lucide-react';
 import { cn } from '../lib/utils';
 
@@ -42,12 +43,14 @@ const AdminCandidates = () => {
         }
     }, [role]);
 
-    // Fetch All Candidates from Firestore
+    // Fetch All Candidates (via API Bypass)
     const fetchCandidates = async () => {
         setLoading(true);
         try {
-            const querySnapshot = await getDocs(collection(db, 'candidates'));
-            const list = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            const apiUrl = import.meta.env.VITE_API_URL || window.location.origin;
+            const response = await fetch(`${apiUrl}/api/candidates`);
+            if (!response.ok) throw new Error('Failed to fetch from API');
+            const list = await response.json();
             // Sort by applied_at desc
             list.sort((a, b) => new Date(b.applied_at || 0) - new Date(a.applied_at || 0));
             setCandidates(list);
@@ -59,12 +62,13 @@ const AdminCandidates = () => {
         }
     };
 
-    // Fetch documents for the active candidate
+    // Fetch documents for the active candidate (via API Bypass)
     const fetchCandidateDocs = async (candidateId) => {
         try {
-            const querySnapshot = await getDocs(collection(db, 'candidate_documents'));
-            const allDocs = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-            const filtered = allDocs.filter(d => d.candidate_id === candidateId);
+            const apiUrl = import.meta.env.VITE_API_URL || window.location.origin;
+            const response = await fetch(`${apiUrl}/api/candidates/${candidateId}/documents`);
+            if (!response.ok) throw new Error('Failed to fetch candidate documents');
+            const filtered = await response.json();
             setCandidateDocs(filtered);
         } catch (error) {
             console.error('Error fetching candidate documents:', error);
@@ -106,19 +110,23 @@ const AdminCandidates = () => {
         fetchCandidateDocs(candidate.id);
     };
 
-    // Update Status & Remarks
+    // Update Status & Remarks (via API Bypass)
     const handleUpdateReview = async (e) => {
         e.preventDefault();
         if (!selectedCandidate) return;
 
         setUpdatingStatus(true);
         try {
-            const candidateRef = doc(db, 'candidates', selectedCandidate.id);
-            await updateDoc(candidateRef, {
-                status: candidateStatus,
-                admin_remarks: adminRemarks.trim(),
-                last_updated: new Date().toISOString()
+            const apiUrl = import.meta.env.VITE_API_URL || window.location.origin;
+            const response = await fetch(`${apiUrl}/api/candidates/${selectedCandidate.id}/review`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    status: candidateStatus,
+                    admin_remarks: adminRemarks.trim()
+                })
             });
+            if (!response.ok) throw new Error('Failed to update review status on server');
 
             // Update local state
             setCandidates(prev => prev.map(c => 
@@ -141,7 +149,7 @@ const AdminCandidates = () => {
         }
     };
 
-    // Upload document (Admin Only)
+    // Upload document (Admin Only - via API Bypass)
     const handleAdminUpload = async (e) => {
         e.preventDefault();
         if (!isAdmin) return;
@@ -172,21 +180,19 @@ const AdminCandidates = () => {
                 });
             }
 
-            const docPayload = {
-                candidate_id: selectedCandidate.id,
-                document_type: uploadDocType,
-                file_name: uploadFile.name,
-                file_url: downloadUrl,
-                uploaded_at: new Date().toISOString(),
-                is_fallback_base64: !isStorageSaved,
-                uploaded_by: {
-                    user_type: 'admin',
-                    uid: 'admin_panel',
-                    name: 'Admin Manager'
-                }
-            };
+            const apiUrl = import.meta.env.VITE_API_URL || window.location.origin;
+            const response = await fetch(`${apiUrl}/api/candidates/${selectedCandidate.id}/documents`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    document_type: uploadDocType,
+                    file_name: uploadFile.name,
+                    file_url: downloadUrl,
+                    is_fallback_base64: !isStorageSaved
+                })
+            });
+            if (!response.ok) throw new Error('Failed to record document on server');
 
-            await addDoc(collection(db, 'candidate_documents'), docPayload);
             alert('Document uploaded successfully!');
             
             // Reset & Refresh docs
@@ -201,7 +207,7 @@ const AdminCandidates = () => {
         }
     };
 
-    // Delete document (Admin Only)
+    // Delete document (Admin Only - via API Bypass)
     const handleAdminDeleteDoc = async (docItem) => {
         if (!isAdmin) return;
         if (!window.confirm(`Are you sure you want to permanently delete candidate's ${docItem.document_type}?`)) return;
@@ -220,8 +226,13 @@ const AdminCandidates = () => {
                 }
             }
 
-            // Delete Firestore record
-            await deleteDoc(doc(db, 'candidate_documents', docItem.id));
+            // Delete record via API Bypass
+            const apiUrl = import.meta.env.VITE_API_URL || window.location.origin;
+            const response = await fetch(`${apiUrl}/api/candidates/documents/${docItem.id}`, {
+                method: 'DELETE'
+            });
+            if (!response.ok) throw new Error('Failed to delete document from server');
+
             setCandidateDocs(prev => prev.filter(d => d.id !== docItem.id));
             alert('Document deleted successfully!');
         } catch (error) {

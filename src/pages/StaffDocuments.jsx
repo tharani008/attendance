@@ -62,7 +62,7 @@ This document defines the attendance tracking regulations for all registered sta
 
 const StaffDocuments = () => {
     const { role, user, branchId } = useAuth();
-    const isAdminView = role === 'superadmin' || role === 'admin' || role === 'branch_admin' || role === 'manager';
+    const isAdminView = role === 'superadmin' || role === 'admin';
     const isReadOnly = role === 'manager';
     const isAuthorized = role === 'superadmin' || role === 'admin' || role === 'employee' || role === 'branch_admin' || role === 'manager';
 

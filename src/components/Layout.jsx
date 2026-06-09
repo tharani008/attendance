@@ -8,7 +8,7 @@ import { Menu, X } from 'lucide-react';
 const Layout = () => {
     const { role } = useAuth();
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-    const isAdmin = role === 'admin' || role === 'branch_admin' || role === 'manager';
+    const isAdmin = role === 'admin' || role === 'branch_admin' || role === 'manager' || role === 'superadmin' || role === 'sales_team';
 
     const toggleSidebar = () => setIsSidebarOpen(!isSidebarOpen);
 

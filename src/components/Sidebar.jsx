@@ -6,24 +6,27 @@ import { useAuth } from '../lib/auth';
 
 const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
     const { logout, user, department } = useAuth();
-    const isAdminView = role === 'superadmin' || role === 'admin' || role === 'manager' || role === 'branch_admin';
-    const isSalesMarketing = ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing'].includes(department);
+    const isAdminView = role === 'superadmin' || role === 'admin' || role === 'manager' || role === 'branch_admin' || role === 'sales_team';
+    const isSalesMarketing = ['Sales and Marketing', 'Sales & Marketing', 'Sales', 'Marketing', 'Sales and Executive Manager', 'Sales & Executive Manager', 'Sales and Executive', 'Sales & Executive', 'Sales and Marketing Manager', 'Sales & Marketing Manager'].includes(department);
     const isIT = ['IT', 'IT Department', 'Information Technology'].includes(department);
     const isMechanical = ['Mechanical', 'Mechanical Department'].includes(department) || ['elavarasan.lasak@gmail.com', 'karthi.lasak@gmail.com'].includes(user?.email?.toLowerCase());
     const isCivil = ['Civil', 'Civil Department'].includes(department);
 
-    const links = isAdminView ? [
+    const links = role === 'sales_team' ? [
+        { path: '/admin/sales', icon: TrendingUp, label: 'Sales & Marketing' }
+    ] : (isAdminView ? [
         { path: '/admin/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
         { path: '/admin/employees', icon: Users, label: 'Employees' },
         ...(role === 'admin' || role === 'superadmin' ? [{ path: '/admin/candidates', icon: Users, label: 'Candidates' }] : []),
-        ...(role === 'admin' || role === 'superadmin' || role === 'branch_admin' || role === 'manager' ? [{ path: '/admin/documents', icon: FileText, label: 'Staff Documents' }] : []),
+        ...(role === 'admin' || role === 'superadmin' ? [{ path: '/admin/documents', icon: FileText, label: 'Staff Documents' }] : []),
+        ...(role === 'branch_admin' || role === 'manager' ? [{ path: '/employee/documents', icon: FileText, label: 'My Documents' }] : []),
         { path: '/admin/attendance', icon: ClipboardList, label: 'Attendance' },
         { path: '/admin/leaves', icon: Calendar, label: 'Leaves' },
         { path: '/admin/permissions', icon: Clock, label: 'Permissions' },
         { path: '/admin/holidays', icon: Calendar, label: 'Holidays' },
         { path: '/admin/payroll', icon: DollarSign, label: 'Payroll' },
         { path: '/admin/reports', icon: BarChart, label: 'Reports' },
-        ...(role === 'admin' || role === 'superadmin' ? [{ path: '/admin/sales', icon: TrendingUp, label: 'Sales & Marketing' }] : []),
+        ...(role === 'admin' || role === 'superadmin' || ((role === 'manager' || role === 'branch_admin') && isSalesMarketing) ? [{ path: '/admin/sales', icon: TrendingUp, label: 'Sales & Marketing' }] : []),
         ...(role === 'admin' || role === 'superadmin' ? [{ path: '/admin/operations', icon: BarChart2, label: 'Productivity Tracker' }] : []),
         
         // Individual Report for Admins
@@ -44,7 +47,7 @@ const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
         { path: '/employee/it-report', icon: BookOpen, label: 'Daily Progress Report' },
         
         ...(!isSalesMarketing && !isIT && !isMechanical && !isCivil ? [{ path: '/employee/dashboard', icon: ClipboardList, label: 'Daily Reports' }] : []),
-    ];
+    ]);
 
     const closeSidebarOnMobile = () => {
         if (window.innerWidth < 1024) {
@@ -73,7 +76,7 @@ const Sidebar = ({ role = 'admin', isOpen, setIsOpen }) => {
                     <div>
                         <h1 className="text-xl font-bold tracking-tight text-sky-900">Lasak Tracker</h1>
                         <p className="text-xs text-sky-500 font-bold tracking-[0.2em] uppercase">
-                            {isAdminView ? (role === 'admin' ? 'Admin Portal' : role === 'branch_admin' ? 'Branch Portal' : 'Manager Portal') : 'Employee Portal'}
+                            {isAdminView ? (role === 'admin' ? 'Admin Portal' : role === 'branch_admin' ? 'Branch Portal' : role === 'sales_team' ? 'Sales Team Portal' : 'Manager Portal') : 'Employee Portal'}
                         </p>
                     </div>
                 </div>

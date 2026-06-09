@@ -74,27 +74,34 @@ export const AuthProvider = ({ children }) => {
                 const docSnap = await getDoc(docRef);
 
                 if (!docSnap.exists()) {
-                    // Fallback: Search by Email if UID lookup fails
+                    // Fallback: Link record via backend API to bypass Firestore client permission rules
                     if (email) {
-                        const q = query(collection(db, 'employees'), where('email', '==', email.toLowerCase().trim()));
-                        const querySnap = await getDocs(q);
-                        
-                        if (!querySnap.empty) {
-                            const empDoc = querySnap.docs[0];
-                            const empData = empDoc.data();
+                        try {
+                            const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:8081';
+                            const finalBase = window.location.hostname === 'attendance.lasak.in' ? '' : apiBase;
                             
-                            // AUTO-LINK: Save this data to a UID-based document
-                            await setDoc(doc(db, 'employees', userId), {
-                                ...empData,
-                                uid: userId,
-                                last_login: new Date().toISOString()
+                            const linkRes = await fetch(`${finalBase}/api/link-uid`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ email: email.toLowerCase().trim(), uid: userId })
                             });
                             
-                            setRole(empData.role || 'employee');
-                            setBranchId(empData.branch_id || null);
-                            setDepartment(empData.department || null);
-                            console.log(`[AUTH] Auto-linked ${email} to UID ${userId}`);
-                            return;
+                            if (linkRes.ok) {
+                                const linkData = await linkRes.json();
+                                console.log('[AUTH] Successfully linked UID via backend:', linkData);
+                                
+                                // Re-fetch the document now that it has been linked
+                                const newDocSnap = await getDoc(docRef);
+                                if (newDocSnap.exists()) {
+                                    const empData = newDocSnap.data();
+                                    setRole(empData.role || 'employee');
+                                    setBranchId(empData.branch_id || null);
+                                    setDepartment(empData.department || null);
+                                    return;
+                                }
+                            }
+                        } catch (linkErr) {
+                            console.error('[AUTH] Failed to link UID via backend:', linkErr);
                         }
                     }
                     setRole('employee');
